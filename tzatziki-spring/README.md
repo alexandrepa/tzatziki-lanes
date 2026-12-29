@@ -230,6 +230,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 ```
 
 - A name unknown to the application is ignored with a warning, since several applications can share the list. The name of a `@ConfigurationProperties` is `<prefix>-<fully qualified class name>`.
+- A test bean that holds the state of a scenario, such as its active user or its last response, has to be annotated with `@ScenarioScope` or listed here. As a singleton it works one scenario at a time, then fails from time to time with several lanes.
 - The class of the bean can be one of the JDK, such as a `Stack` shared by your steps, but can't be final.
 - The injected bean is then a proxy, whose fields are empty: use `AopTestUtils.getTargetObject(bean)` before
   `ReflectionTestUtils.setField(...)` or reading a public field.
