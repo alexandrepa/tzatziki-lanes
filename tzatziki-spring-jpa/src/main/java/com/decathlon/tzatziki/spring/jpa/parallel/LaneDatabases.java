@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.spring.jpa.parallel;
 
+import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,48 +26,61 @@ class LaneDatabases {
     private static final int MAX_ATTEMPTS = 10;
 
     private final HikariDataSource original;
-    private final String server;
-    private final String database;
-    private final String parameters;
+    private final boolean testcontainers;
+    private Target target;
     // unique, since several JVMs could be using the same server
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
     private final Map<Integer, String> clones = new HashMap<>();
     private volatile boolean cloned;
 
     LaneDatabases(String beanName, HikariDataSource original) {
-        Matcher url = URL.matcher(String.valueOf(original.getJdbcUrl()));
-        if (!url.matches()) {
+        String url = String.valueOf(original.getJdbcUrl());
+        this.testcontainers = TestcontainersUrl.matches(url);
+        if (!testcontainers && !URL.matcher(url).matches()) {
             throw new IllegalStateException("the datasource '%s' can't be isolated to run the scenarios in parallel: only the urls like jdbc:postgresql://host/database are supported"
                     .formatted(beanName));
         }
         this.original = original;
-        this.server = url.group(1);
-        this.database = url.group(2);
-        this.parameters = parametersOf(original);
     }
 
     /**
      * @return what identifies the database of a pool: several of them can use the same one with different parameters
      */
     static String databaseOf(HikariDataSource dataSource) {
-        return String.valueOf(dataSource.getJdbcUrl()).split("\\?", 2)[0];
-    }
-
-    private static String parametersOf(HikariDataSource dataSource) {
-        String url = dataSource.getJdbcUrl();
-        return url.contains("?") ? url.substring(url.indexOf('?')) : "";
+        String url = String.valueOf(dataSource.getJdbcUrl());
+        // Testcontainers starts a container per url, whose parameters count
+        return TestcontainersUrl.matches(url) ? url : url.split("\\?", 2)[0];
     }
 
     boolean isCloned() {
         return cloned;
     }
 
-    synchronized String urlOf(int lane, HikariDataSource dataSource) {
+    /**
+     * @param config the configuration of a pool that uses the original database, to use the one of the lane
+     */
+    synchronized void configure(HikariConfig config, int lane) {
         cloned = true;
-        return server + clones.computeIfAbsent(lane, this::createClone) + parametersOf(dataSource);
+        if (target == null) {
+            target = testcontainers
+                    ? Target.of(TestcontainersUrl.open(original.getJdbcUrl()))
+                    : Target.of(original.getJdbcUrl(), original.getUsername(), original.getPassword(), null);
+        }
+        String clone = clones.computeIfAbsent(lane, this::createClone);
+        if (testcontainers) {
+            // its driver only knows the original database
+            config.setDriverClassName("org.postgresql.Driver");
+            config.setUsername(target.username());
+            config.setPassword(target.password());
+            config.setJdbcUrl(target.server() + clone + target.parameters());
+        } else {
+            // several pools can use the same database with different parameters
+            config.setJdbcUrl(target.server() + clone + Target.parametersOf(config.getJdbcUrl()));
+        }
     }
 
     private String createClone(int lane) {
+        String database = target.database();
         // PostgreSQL truncates the names after 63 characters
         String clone = "%s_lane%d_%s".formatted(database.substring(0, Math.min(database.length(), 40)), lane, suffix);
         try (Connection connection = connectToServer()) {
@@ -89,16 +103,18 @@ class LaneDatabases {
 
     private void disconnectFromOriginal(Connection connection) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ?")) {
-            statement.setString(1, database);
+            statement.setString(1, target.database());
             statement.execute();
         }
     }
 
     synchronized void drop() {
-        if (clones.isEmpty()) {
+        if (target == null) {
             return;
         }
-        try (Connection connection = connectToServer()) {
+        // stops the container of Testcontainers once closed
+        try (Connection ignored = target.keepAlive();
+             Connection connection = connectToServer()) {
             for (String clone : clones.values()) {
                 execute(connection, "DROP DATABASE IF EXISTS %s WITH (FORCE)".formatted(quote(clone)));
             }
@@ -108,7 +124,7 @@ class LaneDatabases {
     }
 
     private Connection connectToServer() throws SQLException {
-        return DriverManager.getConnection(server + "postgres" + parameters, original.getUsername(), original.getPassword());
+        return DriverManager.getConnection(target.server() + "postgres" + target.parameters(), target.username(), target.password());
     }
 
     private static void execute(Connection connection, String sql) throws SQLException {
@@ -119,5 +135,27 @@ class LaneDatabases {
 
     private static String quote(String identifier) {
         return '"' + identifier.replace("\"", "\"\"") + '"';
+    }
+
+    /**
+     * @param keepAlive the connection that has to stay open as long as the database is used, if any
+     */
+    private record Target(String server, String database, String parameters, String username, String password, Connection keepAlive) {
+
+        static Target of(TestcontainersUrl.Database database) {
+            return of(database.url(), database.username(), database.password(), database.connection());
+        }
+
+        static Target of(String url, String username, String password, Connection keepAlive) {
+            Matcher matcher = URL.matcher(url);
+            if (!matcher.matches()) {
+                throw new IllegalStateException("not the url of a PostgreSQL database: " + url);
+            }
+            return new Target(matcher.group(1), matcher.group(2), parametersOf(url), username, password, keepAlive);
+        }
+
+        static String parametersOf(String url) {
+            return url.contains("?") ? url.substring(url.indexOf('?')) : "";
+        }
     }
 }
