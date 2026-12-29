@@ -37,7 +37,7 @@ class LaneDatabases {
         String url = String.valueOf(original.getJdbcUrl());
         this.testcontainers = TestcontainersUrl.matches(url);
         if (!testcontainers && !URL.matcher(url).matches()) {
-            throw new IllegalStateException("the datasource '%s' can't be isolated to run the scenarios in parallel: only the urls like jdbc:postgresql://host/database are supported"
+            throw new IllegalStateException("the datasource '%s' can't be isolated to run the scenarios in parallel: only the urls like jdbc:postgresql://host/database are supported. Declare a LaneDataSourceFactory to create one per lane"
                     .formatted(beanName));
         }
         this.original = original;

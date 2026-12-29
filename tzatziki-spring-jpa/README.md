@@ -351,9 +351,17 @@ Once enabled as described in [tzatziki-spring](../tzatziki-spring/README.md#runn
 each lane uses its own clone of the database, made after the application has started (and so after your migrations) and
 dropped when it stops.
 
-- Only PostgreSQL with HikariCP is supported. The url can be wrapped by another driver, like `jdbc:p6spy:postgresql://`, or be one
+- Only PostgreSQL with HikariCP is cloned. The url can be wrapped by another driver, like `jdbc:p6spy:postgresql://`, or be one
   of Testcontainers, like `jdbc:tc:postgresql:17:///my_database`. A datasource that routes to several pools (`AbstractRoutingDataSource`) also is,
   if these pools are beans.
+- For any other database, like SQL Server, declare in the configuration of your tests how to create the one of each lane:
+  ```java
+  @Bean
+  LaneDataSourceFactory laneDataSourceFactory() {
+      // the first lane can keep the original one
+      return (lane, beanName, original) -> lane == 1 ? original : startContainerWithMyMigrations(lane);
+  }
+  ```
 - The user of the pool has to be able to clone the database. If it is neither a superuser nor the owner:
   ```sql
   ALTER ROLE my_user CREATEDB;

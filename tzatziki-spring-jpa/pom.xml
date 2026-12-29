@@ -164,6 +164,7 @@
                         <configuration>
                             <excludes>
                                 <exclude>**/SpringJPAParallelTest.java</exclude>
+                                <exclude>**/LaneDataSourceFactoryTest.java</exclude>
                             </excludes>
                         </configuration>
                     </execution>
@@ -176,6 +177,7 @@
                         <configuration>
                             <includes>
                                 <include>**/SpringJPAParallelTest.java</include>
+                                <include>**/LaneDataSourceFactoryTest.java</include>
                             </includes>
                             <systemPropertyVariables>
                                 <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>

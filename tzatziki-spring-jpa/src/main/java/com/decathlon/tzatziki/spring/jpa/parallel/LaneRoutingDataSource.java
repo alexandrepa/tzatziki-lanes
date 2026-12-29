@@ -3,28 +3,45 @@ package com.decathlon.tzatziki.spring.jpa.parallel;
 import com.decathlon.tzatziki.utils.Lane;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import lombok.SneakyThrows;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 
+import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntFunction;
 
 /**
  * Uses the original database while the application starts, then the one of the lane bound to the current thread.
  */
 class LaneRoutingDataSource extends DelegatingDataSource {
 
-    private final HikariDataSource original;
-    private final LaneDatabases databases;
-    private final Map<Integer, HikariDataSource> lanes = new ConcurrentHashMap<>();
+    private final DataSource original;
+    private final IntFunction<DataSource> factory;
+    private final BooleanSupplier split;
+    private final Map<Integer, DataSource> lanes = new ConcurrentHashMap<>();
 
     LaneRoutingDataSource(HikariDataSource original, LaneDatabases databases) {
-        super(original);
-        this.original = original;
-        this.databases = databases;
+        this(original, lane -> createPool(original, databases, lane), databases::isCloned);
         // PostgreSQL can't clone a database that is being used
         original.setMinimumIdle(0);
+    }
+
+    LaneRoutingDataSource(String beanName, DataSource original, LaneDataSourceFactory factory) {
+        super(original);
+        this.original = original;
+        this.factory = lane -> factory.create(lane, beanName, original);
+        this.split = () -> !lanes.isEmpty();
+    }
+
+    private LaneRoutingDataSource(DataSource original, IntFunction<DataSource> factory, BooleanSupplier split) {
+        super(original);
+        this.original = original;
+        this.factory = factory;
+        this.split = split;
     }
 
     @Override
@@ -38,18 +55,18 @@ class LaneRoutingDataSource extends DelegatingDataSource {
         return current().getConnection(username, password);
     }
 
-    private HikariDataSource current() {
+    private DataSource current() {
         if (Lane.isBound()) {
-            return lanes.computeIfAbsent(Lane.current(), this::createPool);
+            return lanes.computeIfAbsent(Lane.current(), factory::apply);
         }
-        if (databases.isCloned()) {
+        if (split.getAsBoolean()) {
             throw new IllegalStateException("the database was accessed from the thread '%s' which belongs to no scenario: it can't be routed to the right one. Propagate the lane with Lane.wrap(...) or run this scenario serially"
                     .formatted(Thread.currentThread().getName()));
         }
         return original;
     }
 
-    private HikariDataSource createPool(int lane) {
+    private static HikariDataSource createPool(HikariDataSource original, LaneDatabases databases, int lane) {
         HikariConfig config = new HikariConfig();
         original.copyStateTo(config);
         databases.configure(config, lane);
@@ -58,7 +75,12 @@ class LaneRoutingDataSource extends DelegatingDataSource {
         return new HikariDataSource(config);
     }
 
+    @SneakyThrows
     void closeLanes() {
-        lanes.values().forEach(HikariDataSource::close);
+        for (DataSource lane : lanes.values()) {
+            if (lane instanceof AutoCloseable closeable) {
+                closeable.close();
+            }
+        }
     }
 }

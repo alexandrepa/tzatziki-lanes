@@ -2,6 +2,7 @@ package com.decathlon.tzatziki.spring.jpa.parallel;
 
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
@@ -20,8 +21,13 @@ public class LaneDatabaseBeanPostProcessor implements BeanPostProcessor, Disposa
 
     private static final String POOLED_OPTIMIZER = "hibernate.id.optimizer.pooled.preferred";
 
+    private final ObjectProvider<LaneDataSourceFactory> factories;
     private final Map<String, LaneDatabases> databases = new ConcurrentHashMap<>();
     private final List<LaneRoutingDataSource> dataSources = new CopyOnWriteArrayList<>();
+
+    public LaneDatabaseBeanPostProcessor(ObjectProvider<LaneDataSourceFactory> factories) {
+        this.factories = factories;
+    }
 
     @Override
     public Object postProcessBeforeInitialization(Object bean, String beanName) {
@@ -47,8 +53,14 @@ public class LaneDatabaseBeanPostProcessor implements BeanPostProcessor, Disposa
             requireIsolatedTargets(beanName, routing);
             return bean;
         }
+        LaneDataSourceFactory factory = factories.getIfAvailable();
+        if (factory != null) {
+            LaneRoutingDataSource dataSource = new LaneRoutingDataSource(beanName, (DataSource) bean, factory);
+            dataSources.add(dataSource);
+            return dataSource;
+        }
         if (!(bean instanceof HikariDataSource hikari)) {
-            throw new IllegalStateException("the datasource '%s' can't be isolated to run the scenarios in parallel: only HikariCP is supported but it is a %s"
+            throw new IllegalStateException("the datasource '%s' can't be isolated to run the scenarios in parallel: only HikariCP is supported but it is a %s. Declare a LaneDataSourceFactory to create one per lane"
                     .formatted(beanName, bean.getClass().getName()));
         }
         LaneRoutingDataSource dataSource = new LaneRoutingDataSource(hikari,

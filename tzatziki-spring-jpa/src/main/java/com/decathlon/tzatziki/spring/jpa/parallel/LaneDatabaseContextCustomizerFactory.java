@@ -2,6 +2,7 @@ package com.decathlon.tzatziki.spring.jpa.parallel;
 
 import com.decathlon.tzatziki.spring.parallel.LaneContextCustomizerFactory;
 import com.decathlon.tzatziki.utils.Lane;
+import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -27,8 +28,9 @@ public class LaneDatabaseContextCustomizerFactory implements ContextCustomizerFa
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
-            ((BeanDefinitionRegistry) context.getBeanFactory()).registerBeanDefinition(
-                    "tzatzikiLaneDatabaseBeanPostProcessor", new RootBeanDefinition(LaneDatabaseBeanPostProcessor.class));
+            RootBeanDefinition definition = new RootBeanDefinition(LaneDatabaseBeanPostProcessor.class);
+            definition.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_CONSTRUCTOR);
+            ((BeanDefinitionRegistry) context.getBeanFactory()).registerBeanDefinition("tzatzikiLaneDatabaseBeanPostProcessor", definition);
         }
     }
 }
