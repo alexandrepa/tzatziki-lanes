@@ -41,8 +41,9 @@ public class KafkaConsumerObjectConfig {
         return new DefaultKafkaConsumerFactory<>(props);
     }
 
+    // declared with its class, like the one auto-configured by Spring Boot
     @Bean("jsonConsumerFactory")
-    public ConsumerFactory<String, String> jsonConsumerFactory() {
+    public DefaultKafkaConsumerFactory<String, String> jsonConsumerFactory() {
         Map<String, Object> props = kafkaProperties.buildConsumerProperties();
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);

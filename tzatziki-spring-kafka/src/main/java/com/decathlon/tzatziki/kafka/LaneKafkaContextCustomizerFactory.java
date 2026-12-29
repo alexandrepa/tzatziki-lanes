@@ -10,6 +10,7 @@ import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
 import org.springframework.test.context.MergedContextConfiguration;
+import org.springframework.util.ClassUtils;
 
 import java.util.List;
 
@@ -28,6 +29,9 @@ public class LaneKafkaContextCustomizerFactory implements ContextCustomizerFacto
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
+            if (ClassUtils.isPresent("net.bytebuddy.agent.ByteBuddyAgent", context.getClassLoader())) {
+                LaneSeeks.install();
+            }
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneKafkaBeanPostProcessor", new RootBeanDefinition(LaneKafkaBeanPostProcessor.class));
             registry.registerBeanDefinition("tzatzikiLaneKafkaTopics",

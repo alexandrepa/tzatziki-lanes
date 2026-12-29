@@ -223,6 +223,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 ```
 
 - A name unknown to the application is ignored with a warning, since several applications can share the list. The name of a `@ConfigurationProperties` is `<prefix>-<fully qualified class name>`.
+- The class of the bean can be one of the JDK, such as a `Stack` shared by your steps, but can't be final.
 - The injected bean is then a proxy, whose fields are empty: use `AopTestUtils.getTargetObject(bean)` before
   `ReflectionTestUtils.setField(...)` or reading a public field.
 - Each instance keeps its state from one scenario to the next: reset it in a `@Before`, as you would in a serial execution.
@@ -253,6 +254,11 @@ yourself:
 ```java
 executor.submit(Lane.wrap(() -> doSomething()));
 ```
+
+The header is also added when your steps call the application, on `localhost`, with their own client: Apache HttpClient 4 and 5
+(hence RestAssured), the JDK client, `HttpURLConnection` (hence, with one of the previous ones, the `RestTemplate`, the
+`TestRestTemplate` and the `RestClient`), and the `WebClient` or `WebTestClient` with Reactor Netty. With any other client, such as
+OkHttp, add it yourself: `request.header(Lane.HEADER, String.valueOf(Lane.current()))`.
 
 A thread without a lane that calls a mocked url or the database gets an error, rather than the data of another scenario. It
 is accepted during an `@isolated` scenario, as there is no other one running.

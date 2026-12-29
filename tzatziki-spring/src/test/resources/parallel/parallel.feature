@@ -45,6 +45,31 @@ Feature: scenarios mocking the same url at the same time
       | reactor | Luke |
       | reactor | Leia |
 
+  Scenario Outline: the application knows the scenario calling it with its own client (<client>, <name>)
+    Given that calling "/greeting" will return "Hello <name>"
+    Then our <client> client gets "Hello <name>" from "/parallel/rest-client"
+
+    Examples:
+      | client | name |
+      | rest-assured | Darth |
+      | rest-assured | Luke |
+      | rest-assured | Leia |
+      | spring | Darth |
+      | spring | Luke |
+      | spring | Leia |
+      | apache | Darth |
+      | apache | Luke |
+      | apache | Leia |
+      | jdk | Darth |
+      | jdk | Luke |
+      | jdk | Leia |
+      | url-connection | Darth |
+      | url-connection | Luke |
+      | url-connection | Leia |
+      | web-client | Darth |
+      | web-client | Luke |
+      | web-client | Leia |
+
   Scenario Outline: the ExecutorService beans carry the lane (<name>)
     Given that calling "http://backend/greeting" will return "Hello <name>"
     Then calling "/parallel/executor-service" returns "Hello <name>"
@@ -92,6 +117,10 @@ Feature: scenarios mocking the same url at the same time
       | bean | Luke |
       | bean | Leia |
       | bean | Han |
+      | stack | Darth |
+      | stack | Luke |
+      | stack | Leia |
+      | stack | Han |
 
   Scenario Outline: the stubs and the invocations of a Mockito bean are the ones of the scenario (<greeter>, <name>)
     Then calling "/parallel/greeter/stubbedGreeter/Vader" returns "stubbed at startup"

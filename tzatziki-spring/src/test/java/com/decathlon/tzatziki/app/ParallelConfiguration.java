@@ -47,6 +47,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Stack;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -96,6 +97,12 @@ public class ParallelConfiguration {
     }
 
     public record UnmanagedRedis(StringRedisTemplate template) {
+    }
+
+    // a class of the JDK
+    @Bean
+    public Stack<String> visits() {
+        return new Stack<>();
     }
 
     @Bean
@@ -211,6 +218,8 @@ public class ParallelConfiguration {
         @Autowired
         private Visitor visitor;
         @Autowired
+        private Stack<String> visits;
+        @Autowired
         private Map<String, Greeter> greeters;
         @Autowired
         private Scheduler scheduler;
@@ -256,6 +265,8 @@ public class ParallelConfiguration {
                 redisTemplate.opsForValue().set("name", name);
             } else if ("unmanaged-redis".equals(store)) {
                 unmanagedRedis.template().opsForValue().set("unmanaged-name", name);
+            } else if ("stack".equals(store)) {
+                visits.push(name);
             } else {
                 visitor.setName(name);
             }
@@ -266,6 +277,7 @@ public class ParallelConfiguration {
             return switch (store) {
                 case "redis" -> redisTemplate.opsForValue().get("name");
                 case "unmanaged-redis" -> unmanagedRedis.template().opsForValue().get("unmanaged-name");
+                case "stack" -> visits.peek();
                 default -> visitor.getName();
             };
         }
@@ -314,7 +326,8 @@ public class ParallelConfiguration {
 
         void refresh(String cacheName) {
             Cache cache = cacheManager.getCache(cacheName);
-            if (cache.evictIfPresent("requested")) {
+            // it might have been requested again while being refreshed: calling the backend would then disturb the next scenario
+            if (cache.get("greeting") == null && cache.evictIfPresent("requested")) {
                 cache.put("greeting", restTemplate.getForObject(BACKEND, String.class));
             }
         }

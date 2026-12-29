@@ -56,6 +56,7 @@ public class LaneBeans implements BeanDefinitionRegistryPostProcessor {
                     definition.setScope(SCOPE);
                     // the post processors of the application have to see the instances, not the proxy whose fields are empty
                     ((AbstractBeanDefinition) proxy.getBeanDefinition()).setSynthetic(true);
+                    ((AbstractBeanDefinition) proxy.getBeanDefinition()).setBeanClass(LaneProxyFactoryBean.class);
                     // Spring Boot refuses to override a definition
                     registry.removeBeanDefinition(name);
                     registry.registerBeanDefinition(name, proxy.getBeanDefinition());

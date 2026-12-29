@@ -11,10 +11,12 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.support.SendResult;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Component;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.*;
@@ -92,22 +95,43 @@ public class KafkaInterceptor {
         return PAST_OFFSETS.get();
     }
 
+    /**
+     * The proxy extends the class of the factory, since the application may ask for a {@link DefaultKafkaConsumerFactory}.
+     */
     static ConsumerFactory<?, ?> proxyOfConsumerFactory(DefaultKafkaConsumerFactory<?, ?> consumerFactory) {
+        if (consumerFactory instanceof ObservedConsumerFactory) {
+            return consumerFactory;
+        }
         LaneConsumers lanes = Lane.isParallel() ? new LaneConsumers(consumerFactory) : null;
-        return (ConsumerFactory<?, ?>) Proxy.newProxyInstance(ConsumerFactory.class.getClassLoader(), new Class[]{ConsumerFactory.class}, (proxy, method, args) -> {
-            if (!"createConsumer".equals(method.getName())) {
-                return method.invoke(consumerFactory, args);
+        ProxyFactory proxyFactory = new ProxyFactory(consumerFactory);
+        proxyFactory.setProxyTargetClass(!Modifier.isFinal(consumerFactory.getClass().getModifiers()));
+        proxyFactory.addInterface(ObservedConsumerFactory.class);
+        proxyFactory.addAdvice((MethodInterceptor) invocation -> {
+            if (!"createConsumer".equals(invocation.getMethod().getName())) {
+                return invocation.proceed();
             }
-            int lane = lanes == null ? Lane.NONE : lanes.laneOf(args);
+            int lane = lanes == null ? Lane.NONE : lanes.laneOf(invocation.getArguments());
             try (Lane.Binding ignored = Lane.bind(lane)) {
-                InvocationHandler handler = consumerHandler((Consumer<?, ?>) method.invoke(consumerFactory, args));
-                return Proxy.newProxyInstance(Consumer.class.getClassLoader(), new Class[]{Consumer.class}, lane == Lane.NONE ? handler : inLane(lane, handler));
+                InvocationHandler handler = consumerHandler((Consumer<?, ?>) invocation.proceed());
+                return Proxy.newProxyInstance(LaneSeeks.class.getClassLoader(),
+                        lane == Lane.NONE ? new Class[]{Consumer.class} : new Class[]{Consumer.class, LaneSeeks.LaneConsumer.class},
+                        lane == Lane.NONE ? handler : inLane(lane, handler));
             }
         });
+        return (ConsumerFactory<?, ?>) proxyFactory.getProxy(consumerFactory.getClass().getClassLoader());
+    }
+
+    /**
+     * Marks the factories that are already proxied.
+     */
+    public interface ObservedConsumerFactory {
     }
 
     private static InvocationHandler inLane(int lane, InvocationHandler handler) {
         return (proxy, method, args) -> {
+            if ("tzatzikiLane".equals(method.getName())) {
+                return lane;
+            }
             if ("poll".equals(method.getName())) {
                 // not restored afterwards, since the same thread is going to execute the listener
                 Lane.bind(lane);

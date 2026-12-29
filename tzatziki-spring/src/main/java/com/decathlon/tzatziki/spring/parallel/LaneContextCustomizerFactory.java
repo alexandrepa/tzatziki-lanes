@@ -12,8 +12,11 @@ import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
 import org.springframework.test.context.MergedContextConfiguration;
+import org.springframework.test.context.cache.DefaultCacheAwareContextLoaderDelegate;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.ReflectionUtils;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 /**
@@ -39,6 +42,7 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
+            neverPause(mergedConfig);
             if (ClassUtils.isPresent("com.decathlon.tzatziki.steps.HttpSteps", context.getClassLoader())) {
                 // before the creation of the beans, since the HttpClient of the JDK reads the default selector when it is built
                 LaneProxySelector.install();
@@ -51,6 +55,7 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
                 if (ClassUtils.isPresent("com.decathlon.tzatziki.steps.HttpSteps", context.getClassLoader())) {
                     LaneHttpClients.install();
                 }
+                LaneRequests.install(context.getEnvironment());
                 if (ClassUtils.isPresent("org.mockito.Mockito", context.getClassLoader())) {
                     LaneMocks.install(context);
                 }
@@ -71,6 +76,18 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
                     registry.registerBeanDefinition("tzatzikiLaneWebFilter", new RootBeanDefinition(LaneWebFilter.class));
                 }
                 LaneThreadLocalAccessor.register();
+            }
+        }
+
+        /**
+         * Spring 7 might pause the context at the end of each scenario, even if others are still using it, and then only
+         * restarts the beans that it knows, not their copies in the lanes.
+         */
+        private static void neverPause(MergedContextConfiguration mergedConfig) {
+            Method registerContextUsage = ReflectionUtils.findMethod(DefaultCacheAwareContextLoaderDelegate.class, "registerContextUsage", MergedContextConfiguration.class, Class.class);
+            if (registerContextUsage != null) {
+                // never unregistered
+                ReflectionUtils.invokeMethod(registerContextUsage, new DefaultCacheAwareContextLoaderDelegate(), mergedConfig, LaneContextCustomizer.class);
             }
         }
     }

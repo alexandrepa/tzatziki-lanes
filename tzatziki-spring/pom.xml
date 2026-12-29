@@ -189,8 +189,10 @@
                             </includes>
                             <systemPropertyVariables>
                                 <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>
-                                <tzatziki.parallel.beans>visitor,beanOfAnotherApplication</tzatziki.parallel.beans>
+                                <tzatziki.parallel.beans>visitor,visits,beanOfAnotherApplication</tzatziki.parallel.beans>
                                 <expectedServer>TomcatWebServer</expectedServer>
+                                <!-- the default of Spring 7.0.0 to 7.0.2 -->
+                                <spring.test.context.cache.pause>always</spring.test.context.cache.pause>
                             </systemPropertyVariables>
                         </configuration>
                     </execution>
@@ -206,7 +208,7 @@
                             </includes>
                             <systemPropertyVariables>
                                 <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>
-                                <tzatziki.parallel.beans>visitor</tzatziki.parallel.beans>
+                                <tzatziki.parallel.beans>visitor,visits</tzatziki.parallel.beans>
                                 <spring.main.web-application-type>reactive</spring.main.web-application-type>
                                 <expectedServer>NettyWebServer</expectedServer>
                             </systemPropertyVariables>

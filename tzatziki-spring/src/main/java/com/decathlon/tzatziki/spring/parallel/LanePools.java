@@ -43,7 +43,7 @@ final class LanePools {
         }
         Instrumentation instrumentation = ByteBuddyAgent.install();
         exposeBridge(instrumentation);
-        setWrapper(task -> Lane.isBound() ? Lane.wrap(task) : task);
+        setInBridge("wrapper", (UnaryOperator<Runnable>) task -> Lane.isBound() ? Lane.wrap(task) : task);
         new AgentBuilder.Default()
                 .disableClassFormatChanges()
                 .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
@@ -87,13 +87,13 @@ final class LanePools {
 
     /**
      * Cucumber loads all the classes of the glue packages: the bridge may already have been loaded from the classpath, in which
-     * case it isn't the one that the thread pools of the JDK call.
+     * case it isn't the one that the classes of the JDK call.
      */
-    private static void setWrapper(UnaryOperator<Runnable> wrapper) {
+    static void setInBridge(String field, Object value) {
         try {
-            Class.forName(LanePoolBridge.class.getName(), true, null).getField("wrapper").set(null, wrapper);
+            Class.forName(LanePoolBridge.class.getName(), true, null).getField(field).set(null, value);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("couldn't carry the lanes to the thread pools", e);
+            throw new IllegalStateException("couldn't carry the lanes to the classes of the JDK", e);
         }
     }
 

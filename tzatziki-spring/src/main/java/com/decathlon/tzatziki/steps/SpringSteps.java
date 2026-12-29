@@ -13,6 +13,7 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
@@ -47,12 +48,12 @@ public class SpringSteps {
     private ApplicationContext applicationContext;
     @Autowired(required = false)
     private List<CacheManager> cacheManagers;
-    @Autowired(required = false)
-    private ObjectMapper objectMapper;
+    // the application might have several of them, none being the default one
+    @Autowired
+    private ObjectProvider<ObjectMapper> objectMapper;
+    @Autowired
+    private ObjectProvider<ThreadPoolTaskExecutor> taskExecutor;
 
-    @Autowired(required = false)
-    private ThreadPoolTaskExecutor taskExecutor;
-    
     @Value("${local.server.port:#{null}}")
     private Integer localServerPort;
 
@@ -86,10 +87,12 @@ public class SpringSteps {
                             // not thread-safe but it's a test setup static configuration:
                             copyNamingStrategyFromSpringMapper = false; // NOSONAR
                         }
-                    } else if (Objects.nonNull(objectMapper)) {
-                        JacksonMapper.with(mapper -> mapper.setPropertyNamingStrategy(objectMapper.getPropertyNamingStrategy()));
-                        // not thread-safe but it's a test setup static configuration:
-                        copyNamingStrategyFromSpringMapper = false; // NOSONAR
+                    } else {
+                        objectMapper.ifUnique(springMapper -> {
+                            JacksonMapper.with(mapper -> mapper.setPropertyNamingStrategy(springMapper.getPropertyNamingStrategy()));
+                            // not thread-safe but it's a test setup static configuration:
+                            copyNamingStrategyFromSpringMapper = false; // NOSONAR
+                        });
                     }
                 }
             }
@@ -98,7 +101,7 @@ public class SpringSteps {
         }
 
         if (canClearThreadPoolExecutor()) {
-            taskExecutor.initialize();
+            taskExecutor.ifUnique(ThreadPoolTaskExecutor::initialize);
         }
 
     }
@@ -147,13 +150,13 @@ public class SpringSteps {
     @After(order = 10001)
     public void after() {
         if (canClearThreadPoolExecutor()) {
-            taskExecutor.shutdown();
+            taskExecutor.ifUnique(ThreadPoolTaskExecutor::shutdown);
         }
     }
 
     // the other scenarios running in parallel might be using it
     private boolean canClearThreadPoolExecutor() {
-        return clearThreadPoolExecutor && taskExecutor != null && Lane.isAlone();
+        return clearThreadPoolExecutor && Lane.isAlone();
     }
 
     @NotNull

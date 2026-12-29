@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.spring.parallel;
 
+import com.decathlon.tzatziki.utils.Lane;
 import com.decathlon.tzatziki.utils.LaneProxySelector;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -9,9 +10,11 @@ import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatchers;
+import org.springframework.http.client.reactive.ClientHttpRequest;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.function.Function;
 
 /**
  * Does what {@link LaneProxySelector} does, for the clients that ignore the default proxy selector: the HttpClient of
@@ -61,6 +64,17 @@ public final class LaneHttpClients {
         return mocks == null ? uri : URI.create(uri.toString().replaceFirst(":" + uri.getPort(), ":" + mocks.getPort()));
     }
 
+    /**
+     * As {@link LaneRequests} does for the other clients. It is the default one of the WebTestClient.
+     */
+    public static Function<Object, Object> withLane(URI uri, Function<Object, Object> callback) {
+        String lane = LaneRequests.laneOfRequestTo(uri.getHost(), uri.getPort());
+        return lane == null ? callback : request -> {
+            ((ClientHttpRequest) request).getHeaders().set(Lane.HEADER, lane);
+            return callback.apply(request);
+        };
+    }
+
     static class ApacheAdvice {
         @Advice.OnMethodExit
         static void determineProxy(@Advice.Argument(0) Object target,
@@ -73,8 +87,10 @@ public final class LaneHttpClients {
 
     static class WebClientAdvice {
         @Advice.OnMethodEnter
-        static void connect(@Advice.Argument(value = 1, readOnly = false) URI uri) {
+        static void connect(@Advice.Argument(value = 1, readOnly = false) URI uri,
+                            @Advice.Argument(value = 2, readOnly = false) Function<Object, Object> callback) {
             uri = LaneHttpClients.routed(uri);
+            callback = LaneHttpClients.withLane(uri, callback);
         }
     }
 

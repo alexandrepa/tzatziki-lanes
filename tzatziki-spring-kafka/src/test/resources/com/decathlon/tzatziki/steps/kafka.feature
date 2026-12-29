@@ -201,7 +201,6 @@ Feature: to interact with a spring boot service having a connection to a kafka q
       - "?e .*received user with messageKey \\{\"a_key\": \"a-value\"} on users-with-avro-key-0@0: \\{\"id\": null, \"name\": null}"
       """
 
-  @isolated
   Scenario Template: replaying a topic should only be replaying the messages received in this test
     When this user is consumed from the users topic:
       """yml
