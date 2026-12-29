@@ -77,6 +77,20 @@ Feature: to execute scenarios in parallel on the same application, even when the
       | buyer39  | 1039 |
       | buyer40  | 1040 |
 
+  Scenario Outline: Liquibase can migrate the schemas created by several scenarios at the same time (<tenant>)
+    Then the application can create the schema of the tenant <tenant>
+
+    Examples:
+      | tenant  |
+      | tenant1 |
+      | tenant2 |
+      | tenant3 |
+      | tenant4 |
+      | tenant5 |
+      | tenant6 |
+      | tenant7 |
+      | tenant8 |
+
   Scenario: a datasource that routes to several pools is isolated as well
     Given that the users table will contain only:
       | firstName | lastName |

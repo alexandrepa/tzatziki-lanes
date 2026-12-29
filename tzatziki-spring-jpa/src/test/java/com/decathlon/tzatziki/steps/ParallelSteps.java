@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.steps;
 
+import com.decathlon.tzatziki.app.TenantsService;
 import com.decathlon.tzatziki.utils.Asserts;
 import com.decathlon.tzatziki.utils.HttpUtils;
 import com.decathlon.tzatziki.utils.Lane;
@@ -32,6 +33,9 @@ public class ParallelSteps {
 
     @Autowired
     private DataSource dataSource;
+
+    @Autowired
+    private TenantsService tenants;
 
     @Autowired
     private ConfigurableListableBeanFactory beanFactory;
@@ -83,6 +87,14 @@ public class ParallelSteps {
         routing.setTargetDataSources(Map.of("replica", target));
         routing.afterPropertiesSet();
         return (DataSource) beanFactory.applyBeanPostProcessorsAfterInitialization(routing, "routing");
+    }
+
+    @Then("the application can create the schema of the tenant {word}")
+    public void the_application_can_create_the_schema_of_the_tenant(String tenant) throws Exception {
+        tenants.create(tenant);
+        assertThat(new JdbcTemplate(dataSource).queryForObject(
+                "select count(*) from information_schema.tables where table_schema = ? and table_name like 'tenant_%'", Integer.class, tenant)).isEqualTo(10);
+        tenants.execute("drop schema " + tenant + " cascade");
     }
 
     @Then("no other scenario is running")

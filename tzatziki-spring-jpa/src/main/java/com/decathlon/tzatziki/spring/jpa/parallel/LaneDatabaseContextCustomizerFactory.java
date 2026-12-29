@@ -10,6 +10,7 @@ import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
 import org.springframework.test.context.MergedContextConfiguration;
+import org.springframework.util.ClassUtils;
 
 import java.util.List;
 
@@ -28,6 +29,9 @@ public class LaneDatabaseContextCustomizerFactory implements ContextCustomizerFa
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
+            if (ClassUtils.isPresent("liquibase.ThreadLocalScopeManager", context.getClassLoader())) {
+                LaneLiquibase.useOneScopePerThread();
+            }
             RootBeanDefinition definition = new RootBeanDefinition(LaneDatabaseBeanPostProcessor.class);
             definition.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_CONSTRUCTOR);
             ((BeanDefinitionRegistry) context.getBeanFactory()).registerBeanDefinition("tzatzikiLaneDatabaseBeanPostProcessor", definition);
