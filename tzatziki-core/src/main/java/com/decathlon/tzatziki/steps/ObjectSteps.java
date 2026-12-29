@@ -211,7 +211,7 @@ public class ObjectSteps {
 
     @After(order = Integer.MIN_VALUE, name = "Release Tzatziki lane")
     public void releaseLane() {
-        Lane.release();
+        Lane.releaseAfterHooks();
     }
 
     @Before(order = 1, name = "Initialize Tzatziki scenario context")

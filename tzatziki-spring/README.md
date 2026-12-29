@@ -29,8 +29,12 @@ If you need to test microservices with REST endpoints or mock calls to external 
 </dependency>
 ```
 
-Declare it after `tzatziki-spring`, or exclude `io.cucumber:cucumber-picocontainer` from it. Otherwise Cucumber finds two object
+It is also required as soon as `com.decathlon.tzatziki.steps` is in your glue. Declare it after `tzatziki-spring`, or exclude `io.cucumber:cucumber-picocontainer` from it. Otherwise Cucumber finds two object
 factories, and fails with `More than one Cucumber ObjectFactory was found on the classpath`.
+
+The project is built with Spring Boot 4 and also runs with the version 3: keep the versions of your project. With Gradle and without the
+`io.spring.dependency-management` plugin, exclude the groups `org.springframework*` from these dependencies, otherwise yours
+are silently upgraded.
 
 ## SpringBoot bootstrap
 

@@ -237,3 +237,13 @@ Feature: scenarios mocking the same url at the same time
       | Darth |
       | Luke |
       | Leia |
+
+  Scenario Outline: the beans of the scenario still have its lane when they are destroyed, as <name>
+    When the beans of the scenario are destroyed in its lane
+
+    Examples:
+      | name  |
+      | Darth |
+      | Luke  |
+      | Leia  |
+      | Han   |

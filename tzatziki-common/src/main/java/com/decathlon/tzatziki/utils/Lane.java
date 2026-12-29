@@ -53,6 +53,7 @@ public final class Lane {
             return isEffective(parent) ? new Bound(parent.lane(), true) : null;
         }
     };
+    private static final ThreadLocal<Boolean> KEPT_AFTER_HOOKS = new ThreadLocal<>();
     private static final BlockingQueue<Integer> AVAILABLE = new LinkedBlockingQueue<>(IntStream.rangeClosed(1, COUNT).boxed().toList());
     // fair, so that a scenario waiting to run alone is not overtaken forever by the others
     private static final Semaphore RUNNING = new Semaphore(COUNT, true);
@@ -180,7 +181,25 @@ public final class Lane {
         }
     }
 
+    /**
+     * Keeps the lane of the next scenarios of this thread after their last hook, until {@link #release()} is called: what the
+     * test framework does afterwards, such as destroying the beans of the scenario, still belongs to it.
+     */
+    public static void keepAfterHooks() {
+        KEPT_AFTER_HOOKS.set(true);
+    }
+
+    /**
+     * Called by the last hook of the scenario.
+     */
+    public static void releaseAfterHooks() {
+        if (!Boolean.TRUE.equals(KEPT_AFTER_HOOKS.get())) {
+            release();
+        }
+    }
+
     public static void release() {
+        KEPT_AFTER_HOOKS.remove();
         Bound bound = CURRENT.get();
         if (!isEffective(bound)) {
             return;
