@@ -247,3 +247,15 @@ Feature: scenarios mocking the same url at the same time
       | Luke  |
       | Leia  |
       | Han   |
+
+  Scenario Outline: a bean declared with an interface can be injected with its own class (<name>)
+    Then the notebook only contains "<name>" once written
+
+    Examples:
+      | name |
+      | Darth |
+      | Luke |
+      | Leia |
+      | Han |
+      | Rey |
+      | Finn |

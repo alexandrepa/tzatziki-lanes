@@ -48,6 +48,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Stack;
 import java.util.concurrent.CompletableFuture;
@@ -105,6 +107,11 @@ public class ParallelConfiguration {
     @Bean
     public Stack<String> visits() {
         return new Stack<>();
+    }
+
+    @Bean
+    public Notebook notebook() {
+        return new MemoryNotebook();
     }
 
     @Bean
@@ -185,6 +192,27 @@ public class ParallelConfiguration {
     public static class Greeter {
         public String greet(String name) {
             return "Hello " + name;
+        }
+    }
+
+    public interface Notebook {
+        void write(String line);
+    }
+
+    public static class MemoryNotebook implements Notebook {
+        private final List<String> lines = new java.util.ArrayList<>();
+
+        @Override
+        public void write(String line) {
+            lines.add(line);
+        }
+
+        public List<String> lines() {
+            return lines;
+        }
+
+        public void clear() {
+            lines.clear();
         }
     }
 
