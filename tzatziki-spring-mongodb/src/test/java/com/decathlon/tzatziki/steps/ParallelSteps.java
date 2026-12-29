@@ -4,11 +4,13 @@ import com.decathlon.tzatziki.app.user.User;
 import com.decathlon.tzatziki.spring.mongodb.parallel.LaneMongoBeanPostProcessor;
 import com.decathlon.tzatziki.utils.Lane;
 import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoDatabase;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
@@ -68,13 +70,27 @@ public class ParallelSteps {
         assertThatThrownBy(task::get).hasMessageContaining("belongs to no scenario");
     }
 
+    @Then("the mongo client gives the database of the lane, that contains only the user {string}")
+    public void the_mongo_client_gives_the_database_of_the_lane(String firstName) {
+        // the name the application has in its configuration
+        String name = template.getDb().getName().replaceAll("_lane\\d+$", "");
+        MongoDatabase database = client.getDatabase(name);
+
+        assertThat(database.getName()).isEqualTo(name + "_lane" + Lane.current());
+        assertThat(client.getDatabase(database.getName()).getName()).isEqualTo(database.getName());
+        assertThat(client.getDatabase("admin").getName()).isEqualTo("admin");
+        assertThat(database.getCollection(template.getCollectionName(User.class)).find())
+                .extracting(user -> user.getString("firstName")).containsExactly(firstName);
+    }
+
     @Then("the lanes start with the documents and the indexes created by the application")
     public void the_lanes_start_with_the_documents_and_the_indexes_created_by_the_application() {
-        MongoTemplate original = new MongoTemplate(client, "startup");
+        MongoClient notRouted = (MongoClient) AopProxyUtils.getSingletonTarget(client);
+        MongoTemplate original = new MongoTemplate(notRouted, "startup");
         save(original, "Yoda");
         original.indexOps(User.class).createIndex(new Index("firstName", Sort.Direction.ASC).unique());
 
-        MongoTemplate routed = new MongoTemplate(client, "startup");
+        MongoTemplate routed = new MongoTemplate(notRouted, "startup");
         new LaneMongoBeanPostProcessor().postProcessAfterInitialization(routed, "template");
 
         assertThat(routed.getDb().getName()).isEqualTo("startup_lane" + Lane.current());

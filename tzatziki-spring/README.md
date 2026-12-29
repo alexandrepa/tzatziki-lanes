@@ -29,6 +29,9 @@ If you need to test microservices with REST endpoints or mock calls to external 
 </dependency>
 ```
 
+Declare it after `tzatziki-spring`, or exclude `io.cucumber:cucumber-picocontainer` from it. Otherwise Cucumber finds two object
+factories, and fails with `More than one Cucumber ObjectFactory was found on the classpath`.
+
 ## SpringBoot bootstrap
 
 This module will mostly bring all the depedencies you will need to test your Spring microservice using Cucumber.

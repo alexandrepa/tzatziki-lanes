@@ -34,6 +34,19 @@ Feature: scenarios using the same collections at the same time
       | id | firstName |
       | 1  | Obi-Wan   |
 
+  Scenario Outline: a mongo client used directly gives the database of the lane, with <name>
+    Given that the users document will contain only:
+      | id | firstName |
+      | 1  | <name>    |
+    Then the mongo client gives the database of the lane, that contains only the user "<name>"
+
+    Examples:
+      | name    |
+      | Padme   |
+      | Lando   |
+      | Jyn     |
+      | Cassian |
+
   Scenario: what the application creates while starting is available in each lane
     Then the lanes start with the documents and the indexes created by the application
 

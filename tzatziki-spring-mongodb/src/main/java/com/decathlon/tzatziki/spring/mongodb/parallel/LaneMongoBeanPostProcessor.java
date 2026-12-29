@@ -1,6 +1,7 @@
 package com.decathlon.tzatziki.spring.mongodb.parallel;
 
 import com.decathlon.tzatziki.utils.Lane;
+import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoDatabase;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.bson.Document;
@@ -17,26 +18,43 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
- * Routes the Mongo factories and templates to the database of the current lane.
+ * Routes the Mongo clients, factories and templates to the database of the current lane.
  */
 public class LaneMongoBeanPostProcessor implements BeanPostProcessor, ApplicationListener<ContextClosedEvent> {
+
+    private static final Set<String> SYSTEM_DATABASES = Set.of("admin", "config", "local");
 
     // the factory is the key of the transactions, so the same one has to be shared by the templates and the transaction manager
     private final Map<MongoDatabaseFactory, MongoDatabaseFactory> factories = Collections.synchronizedMap(new IdentityHashMap<>());
     private final Map<String, MongoDatabase> laneDatabases = new ConcurrentHashMap<>();
+    // a factory gets its databases from a client that might be routed too
+    private final ThreadLocal<Boolean> copying = ThreadLocal.withInitial(() -> false);
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
-        if (bean instanceof MongoDatabaseFactory factory) {
+        if (bean instanceof MongoClient client) {
+            return laneClient(client);
+        } else if (bean instanceof MongoDatabaseFactory factory) {
             return laneFactory(factory);
         } else if (bean instanceof MongoTemplate template) {
             // the template creates its own factory when the application gives it a MongoClient
             ReflectionTestUtils.setField(template, MongoTemplate.class, "mongoDbFactory", laneFactory(template.getMongoDatabaseFactory()), null);
         }
         return bean;
+    }
+
+    private MongoClient laneClient(MongoClient client) {
+        ProxyFactory proxy = new ProxyFactory(client);
+        proxy.addAdvice((MethodInterceptor) invocation -> {
+            Object result = invocation.proceed();
+            return result instanceof MongoDatabase database ? route(database, client::getDatabase, client::getDatabase) : result;
+        });
+        return (MongoClient) proxy.getProxy(getClass().getClassLoader());
     }
 
     private MongoDatabaseFactory laneFactory(MongoDatabaseFactory factory) {
@@ -58,7 +76,7 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
         proxy.addAdvice((MethodInterceptor) invocation -> {
             Object result = invocation.proceed();
             if (result instanceof MongoDatabase database) {
-                return Lane.isBound() ? databaseOfLane(database.getName(), factory, original) : databaseWithoutLane(database);
+                return route(database, factory::getMongoDatabase, original::getMongoDatabase);
             } else if (result instanceof MongoDatabaseFactory sessionFactory) {
                 return routed(new ProxyFactory(sessionFactory), sessionFactory, original);
             }
@@ -67,14 +85,29 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
         return (MongoDatabaseFactory) proxy.getProxy(getClass().getClassLoader());
     }
 
-    private MongoDatabase databaseOfLane(String name, MongoDatabaseFactory factory, MongoDatabaseFactory original) {
-        String laneName = "%s_lane%d".formatted(name, Lane.current());
-        laneDatabases.computeIfAbsent(laneName, key -> {
-            MongoDatabase laneDatabase = original.getMongoDatabase(laneName);
-            copy(original.getMongoDatabase(name), laneDatabase);
-            return laneDatabase;
-        });
-        return factory.getMongoDatabase(laneName);
+    /**
+     * @param databases what gives the databases to the caller, which might be bound to a session
+     * @param originals the same one, never bound to a session
+     */
+    private MongoDatabase route(MongoDatabase database, Function<String, MongoDatabase> databases, Function<String, MongoDatabase> originals) {
+        String name = database.getName();
+        if (copying.get() || SYSTEM_DATABASES.contains(name) || laneDatabases.containsKey(name)) {
+            return database;
+        } else if (!Lane.isBound()) {
+            return databaseWithoutLane(database);
+        }
+        copying.set(true);
+        try {
+            String laneName = "%s_lane%d".formatted(name, Lane.current());
+            laneDatabases.computeIfAbsent(laneName, key -> {
+                MongoDatabase laneDatabase = originals.apply(laneName);
+                copy(originals.apply(name), laneDatabase);
+                return laneDatabase;
+            });
+            return databases.apply(laneName);
+        } finally {
+            copying.remove();
+        }
     }
 
     private MongoDatabase databaseWithoutLane(MongoDatabase database) {
@@ -110,6 +143,7 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
             if (!indexes.isEmpty()) {
                 target.runCommand(new Document("createIndexes", name).append("indexes", indexes));
             }
+            LaneSearchIndexes.copy(source.getCollection(name), target, name);
         }
     }
 
