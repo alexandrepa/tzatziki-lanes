@@ -111,11 +111,12 @@ public class KafkaInterceptor {
                 return invocation.proceed();
             }
             int lane = lanes == null ? Lane.NONE : lanes.laneOf(invocation.getArguments());
+            boolean ofListener = lanes != null && LaneConsumers.isCalledByListenerContainer();
             try (Lane.Binding ignored = Lane.bind(lane)) {
                 InvocationHandler handler = consumerHandler((Consumer<?, ?>) invocation.proceed());
                 return Proxy.newProxyInstance(LaneSeeks.class.getClassLoader(),
                         lane == Lane.NONE ? new Class[]{Consumer.class} : new Class[]{Consumer.class, LaneSeeks.LaneConsumer.class},
-                        lane == Lane.NONE ? handler : inLane(lane, handler));
+                        lane == Lane.NONE ? handler : inLane(lane, ofListener, handler));
             }
         });
         return (ConsumerFactory<?, ?>) proxyFactory.getProxy(consumerFactory.getClass().getClassLoader());
@@ -127,7 +128,7 @@ public class KafkaInterceptor {
     public interface ObservedConsumerFactory {
     }
 
-    private static InvocationHandler inLane(int lane, InvocationHandler handler) {
+    private static InvocationHandler inLane(int lane, boolean ofListener, InvocationHandler handler) {
         return (proxy, method, args) -> {
             if ("tzatzikiLane".equals(method.getName())) {
                 return lane;
@@ -135,6 +136,9 @@ public class KafkaInterceptor {
             if ("poll".equals(method.getName())) {
                 // not restored afterwards, since the same thread is going to execute the listener
                 Lane.bind(lane);
+                if (ofListener) {
+                    LaneListeners.consumingInThisThread();
+                }
                 return handler.invoke(proxy, method, args);
             }
             try (Lane.Binding ignored = Lane.bind(lane)) {

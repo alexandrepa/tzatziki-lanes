@@ -229,7 +229,7 @@ tests of the project run as before.
 
 A scenario tagged `@isolated` runs alone. With JUnit, it waits for a moment when no other one is running, usually at the end,
 instead of holding the others back. Use it for whatever is shared by the whole JVM: environment variables and system
-properties, `HttpInterceptor.enabled`, pausing a Kafka listener, and the static fields of your own steps (or hold them in a
+properties, `HttpInterceptor.enabled`, and the static fields of your own steps (or hold them in a
 `LaneLocal`). Metrics are also shared: a scenario that checks the absolute value of a counter has to reset it as well.
 
 If a class of steps uses a resource that can't be split per lane, annotate it with `@SharedResource`: the scenarios using

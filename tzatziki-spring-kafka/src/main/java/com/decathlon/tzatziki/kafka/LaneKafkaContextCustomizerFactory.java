@@ -31,6 +31,7 @@ public class LaneKafkaContextCustomizerFactory implements ContextCustomizerFacto
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
             if (ClassUtils.isPresent("net.bytebuddy.agent.ByteBuddyAgent", context.getClassLoader())) {
                 LaneSeeks.install();
+                LaneListeners.install();
             }
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneKafkaBeanPostProcessor", new RootBeanDefinition(LaneKafkaBeanPostProcessor.class));

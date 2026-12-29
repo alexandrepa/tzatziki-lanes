@@ -320,8 +320,9 @@ each lane uses its own broker, and the application listens to all of them.
   `tzatziki.parallel.kafka.bootstrap-servers=localhost:9092;localhost:9093`
 - Each scenario only sees the messages published since it started, on all the topics.
 - For a consumer or a producer that is not created by Spring Kafka, use `LaneBrokers.of(bootstrapServers)`.
-- Pausing or stopping a listener applies to all the lanes: tag these scenarios with `@isolated`. Seeking one, with the
-  callbacks of `ConsumerSeekAware`, only applies to the lane of the scenario.
+- Starting, stopping, pausing or resuming a listener, for example with the `KafkaListenerEndpointRegistry`, only applies to the
+  lane of the scenario, and so does seeking one with the callbacks of `ConsumerSeekAware`. It needs `byte-buddy-agent`, which
+  comes with Mockito.
 - Kafka Streams, and `bootstrap.servers` hardcoded in a customizer, are not supported. A bean of type
   `KafkaMessageListenerContainer` only listens to the first lane.
 

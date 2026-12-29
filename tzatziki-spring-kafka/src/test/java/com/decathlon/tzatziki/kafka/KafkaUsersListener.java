@@ -38,6 +38,11 @@ public class KafkaUsersListener extends AbstractConsumerSeekAware implements See
         }
     }
 
+    @KafkaListener(id = "on-demand", topics = "on-demand", containerFactory = "jsonBatchFactory", autoStartup = "false")
+    public void receivedOnDemand(List<String> messages) {
+        messages.forEach(message -> countService.countMessage("on-demand"));
+    }
+
     @KafkaListener(topics = "json-users-with-key", groupId = "users-group-id", containerFactory = "jsonBatchFactory")
     public void receivedUserWithKeyAsJson(@Payload List<String> messages,
                                           @Header(RECEIVED_KEY) List<String> messageKey) {

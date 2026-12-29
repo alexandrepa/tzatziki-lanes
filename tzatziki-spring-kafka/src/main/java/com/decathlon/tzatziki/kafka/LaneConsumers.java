@@ -48,7 +48,7 @@ class LaneConsumers {
         return index % Lane.count() + 1;
     }
 
-    private static boolean isCalledByListenerContainer() {
+    static boolean isCalledByListenerContainer() {
         return StackWalker.getInstance().walk(frames -> frames.anyMatch(frame ->
                 frame.getClassName().startsWith(LISTENER_CONTAINER) && "<init>".equals(frame.getMethodName())));
     }

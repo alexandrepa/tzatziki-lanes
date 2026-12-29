@@ -96,3 +96,45 @@ Feature: scenarios using the same topics at the same time
       | pearl   |
       | gary    |
       | karen   |
+
+  Scenario Outline: the listener started, paused and stopped by <name> isn't in the other lanes
+    Given the on-demand listener is running: false, paused: false
+    When the on-demand listener is started
+    And this json message is published on the on-demand topic:
+      """yml
+      name: <name>
+      """
+    Then the application stays at 1 message received on the on-demand topic
+    And the on-demand listener is running: true, paused: false
+
+    When the on-demand listener is paused
+    Then the on-demand listener is running: true, paused: true
+    When this json message is published on the on-demand topic:
+      """yml
+      name: <name>
+      """
+    Then the application stays at 1 message received on the on-demand topic
+    When the on-demand listener is resumed
+    Then the application stays at 2 messages received on the on-demand topic
+
+    When the on-demand listener is stopped
+    Then the on-demand listener is running: false, paused: false
+    When this json message is published on the on-demand topic:
+      """yml
+      name: <name>
+      """
+    Then the application stays at 2 messages received on the on-demand topic
+    When the on-demand listener is started
+    Then the application stays at 3 messages received on the on-demand topic
+    And the on-demand listener is stopped
+
+    Examples:
+      | name    |
+      | bob     |
+      | patrick |
+      | carlo   |
+      | sandy   |
+      | eugene  |
+      | sheldon |
+      | pearl   |
+      | gary    |
