@@ -48,6 +48,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +111,11 @@ public class ParallelConfiguration {
     @Bean
     public Stack<String> visits() {
         return new Stack<>();
+    }
+
+    @Bean
+    public Clock notebookClock() {
+        return new ManualClock();
     }
 
     @Bean
@@ -192,6 +201,29 @@ public class ParallelConfiguration {
     public static class Greeter {
         public String greet(String name) {
             return "Hello " + name;
+        }
+    }
+
+    public static class ManualClock extends Clock {
+        private Instant now = Instant.EPOCH;
+
+        public void set(Instant now) {
+            this.now = now;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
         }
     }
 

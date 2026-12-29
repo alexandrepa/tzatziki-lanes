@@ -41,13 +41,13 @@ public class LaneProxyFactoryBean extends ScopedProxyFactoryBean implements Smar
     public void setBeanFactory(BeanFactory beanFactory) {
         this.beanFactory = (ConfigurableBeanFactory) beanFactory;
         Class<?> type = beanFactory.getType(targetBeanName);
+        moreSpecific = type != null && Modifier.isAbstract(type.getModifiers());
         if (type != null && !type.isInterface() && type.getClassLoader() == null) {
             proxy = createProxyFactory(type).getProxy(new ProxyClassLoader(this.beanFactory.getBeanClassLoader()));
             return;
         }
         super.setBeanFactory(beanFactory);
         ((Advised) super.getObject()).addAdvice(new LaneBehaviours(this.beanFactory, targetBeanName));
-        moreSpecific = type != null && Modifier.isAbstract(type.getModifiers());
     }
 
     @Override

@@ -259,3 +259,15 @@ Feature: scenarios mocking the same url at the same time
       | Han |
       | Rey |
       | Finn |
+
+  Scenario Outline: a bean declared with an abstract class of the JDK too (<day>)
+    Then the clock gives the instant "2026-01-0<day>T00:00:00Z" once set
+
+    Examples:
+      | day |
+      | 1 |
+      | 2 |
+      | 3 |
+      | 4 |
+      | 5 |
+      | 6 |
