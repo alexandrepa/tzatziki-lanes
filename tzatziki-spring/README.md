@@ -235,6 +235,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 | HTTP mocks | its own |
 | `@MockitoBean`, `@MockitoSpyBean` | its own stubs and invocations; the state of the object behind a spy is still shared |
 | Quartz | its own scheduler, for the ones created by a `SchedulerFactoryBean` |
+| Spring Batch | its own `@StepScope` and `@JobScope` beans; a reader or a writer that keeps a state without them has to be listed in `tzatziki.parallel.beans` |
 | Redis | its own database, with a standalone server and Lettuce, even for the connection factories that are not beans; Redis has 16 by default, which allows 15 lanes |
 | PostgreSQL | [its own database](../tzatziki-spring-jpa/README.md#running-the-scenarios-in-parallel-experimental) |
 | MongoDB | [its own database](../tzatziki-spring-mongodb/README.md#running-the-scenarios-in-parallel-experimental) |
@@ -246,7 +247,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 ### Threads
 
 The lane follows the calls to the application (with the `X-Tzatziki-Lane` header), `@Async`, `CompletableFuture`, the tasks
-submitted to a thread pool, the virtual threads and the Reactor threads. For any other thread, carry it
+submitted to a thread pool, scheduled or not, or to a `SimpleAsyncTaskExecutor`, the virtual threads and the Reactor threads. For any other thread, carry it
 yourself:
 
 ```java
@@ -273,7 +274,7 @@ A bean whose `@Scheduled` methods keep a state in a field, static or not, theref
 
 - The calls to the mocks are supported from Spring clients, Apache HttpClient 4 and 5, OkHttp, the JDK client and
   `HttpURLConnection`, and need `byte-buddy-agent`, which comes with Mockito. Reactor Netty is only supported through Spring
-- `new Thread(...)`, `parallelStream()`, `ScheduledThreadPoolExecutor.execute(...)`, the pools with a `PriorityBlockingQueue`
+- `new Thread(...)`, `parallelStream()`, the pools with a `PriorityBlockingQueue`
   and `com.sun.net.httpserver.HttpServer` don't carry the lane
 - the `@Scheduled` methods and the listeners of a Spring context that your steps create themselves don't carry the lane:
   decorate their executors with `Lane::wrap`

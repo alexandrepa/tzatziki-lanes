@@ -26,6 +26,15 @@ public final class LaneTasks {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     private static final LaneLocal<Set<CompletableFuture<Void>>> UNFINISHED = new LaneLocal<>(ConcurrentHashMap::newKeySet);
 
+    /**
+     * Called by the executors of Spring that are not beans, see {@link LanePools}. Their tasks are often endless, like the ones
+     * polling Kafka: they are not awaited, and those started by an isolated scenario are not tied to its lane, as they could
+     * outlive it and take the messages of the next one.
+     */
+    public static Runnable carryingLane(Runnable task) {
+        return Lane.isBound() && !Lane.isAlone() ? Lane.wrap(task) : task;
+    }
+
     static Runnable track(Runnable task) {
         if (!Lane.isBound()) {
             return task;

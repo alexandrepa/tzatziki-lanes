@@ -66,6 +66,8 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-kafka</artifactId>
+            <!-- only exists since Spring Boot 4 -->
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.kafka</groupId>

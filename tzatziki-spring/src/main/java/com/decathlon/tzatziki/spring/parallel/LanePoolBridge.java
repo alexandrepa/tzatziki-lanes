@@ -1,5 +1,8 @@
 package com.decathlon.tzatziki.spring.parallel;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.function.UnaryOperator;
 
 /**
@@ -16,5 +19,24 @@ public final class LanePoolBridge {
     public static Runnable wrap(Runnable task) {
         UnaryOperator<Runnable> current = wrapper;
         return current == null || task == null ? task : current.apply(task);
+    }
+
+    public static <T> Callable<T> wrapCallable(Callable<T> task) {
+        if (task == null) {
+            return null;
+        }
+        FutureTask<T> call = new FutureTask<>(task);
+        Runnable wrapped = wrap(call);
+        return wrapped == call ? task : () -> {
+            wrapped.run();
+            try {
+                return call.get();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof Exception exception) {
+                    throw exception;
+                }
+                throw (Error) e.getCause();
+            }
+        };
     }
 }

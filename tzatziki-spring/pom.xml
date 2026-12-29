@@ -113,6 +113,11 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>org.springframework.batch</groupId>
+            <artifactId>spring-batch-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.data</groupId>
             <artifactId>spring-data-redis</artifactId>
             <scope>provided</scope>
@@ -162,6 +167,7 @@
                                 <exclude>**/PlainSpringParallelTest.java</exclude>
                                 <exclude>**/LaneSchedulingParallelTest.java</exclude>
                                 <exclude>**/LanePoolsParallelTest.java</exclude>
+                                <exclude>**/LaneBatchParallelTest.java</exclude>
                                 <exclude>**/LaneBeanPostProcessorParallelTest.java</exclude>
                             </excludes>
                         </configuration>
@@ -178,6 +184,7 @@
                                 <include>**/PlainSpringParallelTest.java</include>
                                 <include>**/LaneSchedulingParallelTest.java</include>
                                 <include>**/LanePoolsParallelTest.java</include>
+                                <include>**/LaneBatchParallelTest.java</include>
                                 <include>**/LaneBeanPostProcessorParallelTest.java</include>
                             </includes>
                             <systemPropertyVariables>

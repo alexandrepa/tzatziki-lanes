@@ -8,6 +8,8 @@ import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.matcher.ElementMatchers;
 
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -15,8 +17,10 @@ import java.io.UncheckedIOException;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.UnaryOperator;
 import java.util.jar.JarEntry;
@@ -24,8 +28,9 @@ import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
 /**
- * Carries the lane to the threads of all the {@link ThreadPoolExecutor} and {@link ForkJoinPool} of the JVM, since the
- * applications and their libraries often create some that are not beans.
+ * Carries the lane to the threads of all the {@link ThreadPoolExecutor}, {@link ScheduledThreadPoolExecutor},
+ * {@link ForkJoinPool} and {@link SimpleAsyncTaskExecutor} of the JVM, since the applications and their libraries often create
+ * some that are not beans.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class LanePools {
@@ -48,8 +53,18 @@ final class LanePools {
                 .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(ThreadPoolAdvice.class)
                         .on(ElementMatchers.named("execute").and(ElementMatchers.takesArguments(Runnable.class)))))
                 .type(ElementMatchers.is(ForkJoinPool.class))
-                .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(ForkJoinPoolAdvice.class)
+                .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(RunnableAdvice.class)
                         .on(ElementMatchers.named("execute").and(ElementMatchers.takesArguments(Runnable.class)))))
+                .type(ElementMatchers.is(ScheduledThreadPoolExecutor.class))
+                .transform((builder, type, classLoader, module, domain) -> builder
+                        // execute and submit call schedule
+                        .visit(Advice.to(RunnableAdvice.class).on(ElementMatchers.nameStartsWith("schedule")
+                                .and(ElementMatchers.takesArgument(0, Runnable.class))))
+                        .visit(Advice.to(CallableAdvice.class).on(ElementMatchers.named("schedule")
+                                .and(ElementMatchers.takesArgument(0, Callable.class)))))
+                .type(ElementMatchers.is(SimpleAsyncTaskExecutor.class))
+                .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(SimpleAsyncTaskExecutorAdvice.class)
+                        .on(ElementMatchers.named("doExecute").and(ElementMatchers.takesArguments(Runnable.class)))))
                 .installOn(instrumentation);
         installed = true;
     }
@@ -92,10 +107,25 @@ final class LanePools {
         }
     }
 
-    static class ForkJoinPoolAdvice {
+    static class RunnableAdvice {
         @Advice.OnMethodEnter
         static void execute(@Advice.Argument(value = 0, readOnly = false) Runnable task) {
             task = LanePoolBridge.wrap(task);
+        }
+    }
+
+    static class CallableAdvice {
+        @Advice.OnMethodEnter
+        static void schedule(@Advice.Argument(value = 0, readOnly = false) Callable<?> task) {
+            task = LanePoolBridge.wrapCallable(task);
+        }
+    }
+
+    // this class isn't one of the JDK: the bridge could be the copy of the classpath
+    static class SimpleAsyncTaskExecutorAdvice {
+        @Advice.OnMethodEnter
+        static void execute(@Advice.Argument(value = 0, readOnly = false) Runnable task) {
+            task = LaneTasks.carryingLane(task);
         }
     }
 }

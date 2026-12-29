@@ -57,6 +57,9 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
             } else {
                 log.warn("add net.bytebuddy:byte-buddy-agent (or Mockito) to the test classpath if your scenarios running in parallel use thread pools that are not beans");
             }
+            if (ClassUtils.isPresent("org.springframework.batch.core.scope.context.StepSynchronizationManager", context.getClassLoader())) {
+                LaneBatch.install();
+            }
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneBeanPostProcessor", new RootBeanDefinition(LaneBeanPostProcessor.class));
             registry.registerBeanDefinition("tzatzikiLaneBeans", new RootBeanDefinition(LaneBeans.class));
