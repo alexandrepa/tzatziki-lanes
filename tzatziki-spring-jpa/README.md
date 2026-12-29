@@ -362,6 +362,9 @@ dropped when it stops.
       return (lane, beanName, original) -> lane == 1 ? original : startContainerWithMyMigrations(lane);
   }
   ```
+  If you copy the original database instead, copy it for the first lane too: its scenarios would change it while the other
+  lanes are copying it. Also set `DatabaseSteps.autoclean = false` and clean the database in your own hook, since only the
+  PostgreSQL ones are cleaned.
 - The user of the pool has to be able to clone the database. If it is neither a superuser nor the owner:
   ```sql
   ALTER ROLE my_user CREATEDB;

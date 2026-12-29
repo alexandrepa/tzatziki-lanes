@@ -148,6 +148,22 @@ HttpInterceptor.disable();
 If you wish to intercept requests for another client than the supported ones, 
 you can have a look at the `com.decathlon.tzatziki.spring.HttpInterceptor` code and write your own interceptor.
 
+## The HTTP client of your tests can change
+
+tzatziki-http comes with WireMock, which brings the Apache HttpClient 5. Spring prefers it to the client of the JDK as soon
+as it is in the classpath, and it keeps the cookies: a scenario can then send the session cookie received by a previous one.
+If your steps use a `RestTestClient`, a `RestClient` or a `RestTemplate` of their own, choose its client explicitly:
+
+```java
+@Bean
+@Lazy
+RestTestClient restTestClient(Environment environment) {
+    return RestTestClient.bindToServer(new JdkClientHttpRequestFactory())
+            .baseUrl("http://localhost:" + environment.getProperty("local.server.port"))
+            .build();
+}
+```
+
 ## JacksonMapper's property naming strategy override
 
 By default, JacksonMapper will use the Spring context's ObjectMapper naming strategy.
