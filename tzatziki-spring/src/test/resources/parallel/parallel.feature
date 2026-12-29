@@ -121,6 +121,10 @@ Feature: scenarios mocking the same url at the same time
       | stack | Luke |
       | stack | Leia |
       | stack | Han |
+      | bean-and-its-reader | Darth |
+      | bean-and-its-reader | Luke |
+      | bean-and-its-reader | Leia |
+      | bean-and-its-reader | Han |
 
   Scenario Outline: the stubs and the invocations of a Mockito bean are the ones of the scenario (<greeter>, <name>)
     Then calling "/parallel/greeter/stubbedGreeter/Vader" returns "stubbed at startup"

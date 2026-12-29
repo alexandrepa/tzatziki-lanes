@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.spring.parallel;
 
+import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.scope.ScopedProxyFactoryBean;
 import org.springframework.aop.target.SimpleBeanTargetSource;
@@ -29,6 +30,7 @@ public class LaneProxyFactoryBean extends ScopedProxyFactoryBean {
         Class<?> type = beanFactory.getType(targetBeanName);
         if (type == null || type.isInterface() || type.getClassLoader() != null) {
             super.setBeanFactory(beanFactory);
+            ((Advised) super.getObject()).addAdvice(new LaneBehaviours((ConfigurableBeanFactory) beanFactory, targetBeanName));
             return;
         }
         SimpleBeanTargetSource instances = new SimpleBeanTargetSource();

@@ -12,6 +12,8 @@ import org.quartz.SchedulerException;
 import org.quartz.SimpleScheduleBuilder;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
+import org.springframework.util.Assert;
+import org.springframework.core.Ordered;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -110,6 +112,16 @@ public class ParallelConfiguration {
         return new Visitor();
     }
 
+    // created once, when the application starts, such as the filters of the routes of a gateway
+    @Bean
+    public NameReader nameReader(Visitor visitor) {
+        return visitor.reader("name: ");
+    }
+
+    public interface NameReader {
+        String read();
+    }
+
     @Bean
     public static BeanPostProcessor visitorPostProcessor() {
         return new BeanPostProcessor() {
@@ -186,6 +198,21 @@ public class ParallelConfiguration {
         public void setName(String name) {
             this.name = name;
         }
+
+        public NameReader reader(String prefix) {
+            class OrderedReader implements NameReader, Ordered {
+                @Override
+                public String read() {
+                    return prefix + name;
+                }
+
+                @Override
+                public int getOrder() {
+                    return 3;
+                }
+            }
+            return new OrderedReader();
+        }
     }
 
     @RestController
@@ -217,6 +244,8 @@ public class ParallelConfiguration {
         private UnmanagedRedis unmanagedRedis;
         @Autowired
         private Visitor visitor;
+        @Autowired
+        private NameReader nameReader;
         @Autowired
         private Stack<String> visits;
         @Autowired
@@ -278,6 +307,10 @@ public class ParallelConfiguration {
                 case "redis" -> redisTemplate.opsForValue().get("name");
                 case "unmanaged-redis" -> unmanagedRedis.template().opsForValue().get("unmanaged-name");
                 case "stack" -> visits.peek();
+                case "bean-and-its-reader" -> {
+                    Assert.isTrue(((Ordered) nameReader).getOrder() == 3, "the other interfaces are kept");
+                    yield nameReader.read().substring("name: ".length());
+                }
                 default -> visitor.getName();
             };
         }

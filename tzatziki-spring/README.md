@@ -227,6 +227,8 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 - The injected bean is then a proxy, whose fields are empty: use `AopTestUtils.getTargetObject(bean)` before
   `ReflectionTestUtils.setField(...)` or reading a public field.
 - Each instance keeps its state from one scenario to the next: reset it in a `@Before`, as you would in a serial execution.
+- What a bean creates once for all when the application starts, such as the `GatewayFilter` returned by a filter factory of Spring
+  Cloud Gateway, also uses the instance of the lane, as long as the method returns an interface with a single method to implement.
 - Don't list a bean with `@Scheduled` methods. The `destroyMethod` of the instances is not called.
 
 ### What each lane gets
