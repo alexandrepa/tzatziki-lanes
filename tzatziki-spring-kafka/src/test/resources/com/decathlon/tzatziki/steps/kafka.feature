@@ -838,3 +838,22 @@ Feature: to interact with a spring boot service having a connection to a kafka q
       name: deprecated-we-receive
       """
     Then we have received 1 message on the topic users
+
+
+  Scenario Outline: a listener that is restarted doesn't read again the messages it has already consumed (<name>)
+    Given the on-demand listener is started
+    When this json message is published on the on-demand topic:
+      """yml
+      name: <name>
+      """
+    Then the application stays at 1 message received on the on-demand topic
+    When the on-demand listener is stopped
+    And the on-demand listener is started
+    Then the application stays at 1 message received on the on-demand topic
+    And the on-demand listener is stopped
+
+    Examples:
+      | name    |
+      | bob     |
+      | patrick |
+      | carlo   |

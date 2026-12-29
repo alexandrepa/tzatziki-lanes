@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.avro.Schema;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.MemberDescription;
+import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.admin.RemoveMembersFromConsumerGroupOptions;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -219,7 +220,7 @@ public class KafkaSteps {
     public void topic_has_been_consumed_on_every_partition(Guard guard, String groupId, String topicValue) {
         guard.in(objects, () -> {
             String topic = objects.resolve(topicValue);
-            awaitUntilAsserted(() -> getBackend().getAllConsumers(topic).forEach(consumer -> unchecked(() -> {
+            awaitUntilAsserted(() -> unchecked(() -> {
                 try (Admin admin = Admin.create(getBackend().adminProperties())) {
                     Map<TopicPartition, OffsetAndMetadata> topicPartitionOffsetAndMetadataMap = admin
                             .listConsumerGroupOffsets(groupId)
@@ -227,14 +228,13 @@ public class KafkaSteps {
                     TopicPartition tp = new TopicPartition(topic, 0);
                     if (topicPartitionOffsetAndMetadataMap.containsKey(tp)) {
                         long currentOffset = topicPartitionOffsetAndMetadataMap.get(tp).offset();
-                        consumer.endOffsets(List.of(tp))
-                                .forEach((topicPartition, endOffset) ->
-                                        org.junit.jupiter.api.Assertions.assertEquals((long) endOffset, currentOffset));
+                        long endOffset = admin.listOffsets(Map.of(tp, OffsetSpec.latest())).partitionResult(tp).get().offset();
+                        org.junit.jupiter.api.Assertions.assertEquals(endOffset, currentOffset);
                     } else {
                         throw new AssertionError("let's wait a bit more");
                     }
                 }
-            })));
+            }));
         });
     }
 

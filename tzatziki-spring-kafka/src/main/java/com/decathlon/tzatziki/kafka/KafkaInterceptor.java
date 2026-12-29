@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.function.ToLongFunction;
 
 import static com.decathlon.tzatziki.utils.Asserts.awaitUntil;
 import static java.util.Optional.ofNullable;
@@ -148,6 +149,8 @@ public class KafkaInterceptor {
     }
 
     private static InvocationHandler consumerHandler(Consumer<?, ?> consumer) {
+        // another scenario may have started by the time the records are committed
+        Map<TopicPartition, Long> pastOffsetsWhenPolled = new ConcurrentHashMap<>();
         return (proxy, method, args) -> {
             try {
                 return switch (method.getName()) {
@@ -169,7 +172,7 @@ public class KafkaInterceptor {
                             PROCESSING.get().add("%s-%s@%s".formatted(record.topic(), record.partition(), record.offset()));
                             CURRENT_OFFSETS.get().compute(topicPartitionOf(record),
                                     (t, current) -> Math.max(ofNullable(current).orElse(0L), record.offset() + 1));
-                            adjustedOffsetFor(topicPartitionOf(record));
+                            pastOffsetsWhenPolled.put(topicPartitionOf(record), PAST_OFFSETS.get().getOrDefault(topicPartitionOf(record), 0L));
                         }
 
                         yield new ConsumerRecords<>(rewriteOffsets(Fields.getValue(consumerRecords, "records")));
@@ -188,6 +191,16 @@ public class KafkaInterceptor {
                         }
                         yield null;
                     }
+                    case "commitSync", "commitAsync" -> {
+                        if (args != null && args[0] instanceof Map<?, ?> offsets) {
+                            // the broker expects the real offsets, not the rewritten ones
+                            args[0] = shift((Map<TopicPartition, OffsetAndMetadata>) offsets,
+                                    topicPartition -> Optional.ofNullable(pastOffsetsWhenPolled.get(topicPartition)).orElseGet(() -> adjustedOffsetFor(topicPartition)));
+                        }
+                        yield method.invoke(consumer, args);
+                    }
+                    case "committed" -> shift((Map<TopicPartition, OffsetAndMetadata>) method.invoke(consumer, args),
+                            topicPartition -> -adjustedOffsetFor(topicPartition));
                     case "position" -> {
                         TopicPartition topicPartition = (TopicPartition) args[0];
                         long offset = adjustedOffsetFor(topicPartition);
@@ -211,6 +224,14 @@ public class KafkaInterceptor {
                 throw e.getTargetException();
             }
         };
+    }
+
+    private static Map<TopicPartition, OffsetAndMetadata> shift(Map<TopicPartition, OffsetAndMetadata> offsets, ToLongFunction<TopicPartition> shift) {
+        Map<TopicPartition, OffsetAndMetadata> shifted = new HashMap<>();
+        // there is no value for a partition that has never been committed
+        offsets.forEach((topicPartition, offset) -> shifted.put(topicPartition, offset == null ? null : new OffsetAndMetadata(
+                Math.max(0, offset.offset() + shift.applyAsLong(topicPartition)), offset.leaderEpoch(), offset.metadata())));
+        return shifted;
     }
 
     private static <E> Map<TopicPartition, List<ConsumerRecord<E, E>>> rewriteOffsets(Map<TopicPartition, List<ConsumerRecord<E, E>>> records) {
