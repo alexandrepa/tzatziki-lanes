@@ -237,6 +237,10 @@ its steps run one after the other, while the others keep running in parallel. Th
 ones, work that way. A scenario reaching such a resource only through the application, without any of these steps, has to be
 tagged `@isolated`.
 
+A scenario that relies on the data left by a previous one, for example the rows it inserted, has to create them itself: the
+next scenario may run in another lane, even when those of a feature are executed one after the other. To find such scenarios,
+run each of them alone with `-Dcucumber.filter.name=...`: they fail that way too.
+
 ### Beans with a state
 
 A bean that keeps a state in its fields shares it between the lanes. List such beans to get one instance per lane:
