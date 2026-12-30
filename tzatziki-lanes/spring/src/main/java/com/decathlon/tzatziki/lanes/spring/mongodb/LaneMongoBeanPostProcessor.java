@@ -6,6 +6,8 @@ import com.mongodb.client.MongoDatabase;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.bson.Document;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextClosedEvent;
@@ -25,7 +27,7 @@ import java.util.function.Function;
 /**
  * Routes the Mongo clients, factories and templates to the database of the current lane.
  */
-public class LaneMongoBeanPostProcessor implements BeanPostProcessor, ApplicationListener<ContextClosedEvent> {
+public class LaneMongoBeanPostProcessor implements BeanPostProcessor, BeanFactoryAware, ApplicationListener<ContextClosedEvent> {
 
     private static final Set<String> SYSTEM_DATABASES = Set.of("admin", "config", "local");
 
@@ -34,6 +36,12 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
     private final Map<String, MongoDatabase> laneDatabases = new ConcurrentHashMap<>();
     // a factory gets its databases from a client that might be routed too
     private final ThreadLocal<Boolean> copying = ThreadLocal.withInitial(() -> false);
+    private BeanFactory beanFactory;
+
+    @Override
+    public void setBeanFactory(BeanFactory beanFactory) {
+        this.beanFactory = beanFactory;
+    }
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
@@ -101,7 +109,12 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
             String laneName = "%s_lane%d".formatted(name, Lane.current());
             laneDatabases.computeIfAbsent(laneName, key -> {
                 MongoDatabase laneDatabase = originals.apply(laneName);
-                copy(originals.apply(name), laneDatabase);
+                MongoDatabase original = originals.apply(name);
+                copy(original, laneDatabase);
+                if (beanFactory != null) {
+                    beanFactory.getBeanProvider(LaneMongoInitializer.class).orderedStream()
+                            .forEach(initializer -> initializer.initialize(Lane.current(), original, laneDatabase));
+                }
                 return laneDatabase;
             });
             return databases.apply(laneName);
@@ -143,7 +156,6 @@ public class LaneMongoBeanPostProcessor implements BeanPostProcessor, Applicatio
             if (!indexes.isEmpty()) {
                 target.runCommand(new Document("createIndexes", name).append("indexes", indexes));
             }
-            LaneSearchIndexes.copy(source.getCollection(name), target, name);
         }
     }
 

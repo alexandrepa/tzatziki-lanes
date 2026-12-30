@@ -73,9 +73,6 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
                 if (LaneBeanPostProcessor.REDIS) {
                     LaneRedisConnections.install();
                 }
-                if (ClassUtils.isPresent("org.springframework.amqp.rabbit.core.RabbitAdmin", context.getClassLoader())) {
-                    LaneRabbit.install();
-                }
                 LaneHttpClients.install();
                 LaneRequests.install(context.getEnvironment());
                 if (ClassUtils.isPresent("org.mockito.Mockito", context.getClassLoader())) {

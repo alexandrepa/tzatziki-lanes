@@ -2,6 +2,7 @@ package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.app.user.User;
 import com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoBeanPostProcessor;
+import com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoInitializer;
 import com.decathlon.tzatziki.lanes.Lane;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoDatabase;
@@ -10,8 +11,10 @@ import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import org.bson.Document;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
@@ -21,11 +24,13 @@ import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 public class ParallelSteps {
 
@@ -91,11 +96,17 @@ public class ParallelSteps {
         original.indexOps(User.class).createIndex(new Index("firstName", Sort.Direction.ASC).unique());
 
         MongoTemplate routed = new MongoTemplate(notRouted, "startup");
-        new LaneMongoBeanPostProcessor().postProcessAfterInitialization(routed, "template");
+        LaneMongoInitializer initializer = (lane, source, target) -> target.getCollection("initialized")
+                .insertOne(new Document("lane", lane).append("users", source.getCollection(template.getCollectionName(User.class)).countDocuments()));
+        LaneMongoBeanPostProcessor postProcessor = new LaneMongoBeanPostProcessor();
+        postProcessor.setBeanFactory(new StaticListableBeanFactory(Map.of("initializer", initializer)));
+        postProcessor.postProcessAfterInitialization(routed, "template");
 
         assertThat(routed.getDb().getName()).isEqualTo("startup_lane" + Lane.current());
         assertThat(routed.findAll(User.class)).extracting(User::getFirstName).containsExactly("Yoda");
         assertThatThrownBy(() -> save(routed, "Yoda")).isInstanceOf(DuplicateKeyException.class);
+        assertThat(routed.getCollection("initialized").find()).extracting(document -> document.getInteger("lane"), document -> document.getLong("users"))
+                .containsExactly(tuple(Lane.current(), 1L));
         routed.remove(new Query(), User.class);
         assertThat(original.findAll(User.class)).hasSize(1);
     }

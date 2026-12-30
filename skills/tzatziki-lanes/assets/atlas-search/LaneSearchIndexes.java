@@ -1,12 +1,12 @@
-package com.decathlon.tzatziki.lanes.spring.mongodb;
+package lanes.atlas;
 
+import com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoInitializer;
 import com.mongodb.MongoCommandException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -14,15 +14,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The indexes of Atlas Search are not listed with the other ones, and are built asynchronously.
+ * Copies the indexes of Atlas Search in the database of each lane: they are not listed with the other ones, and are built
+ * asynchronously. To be declared as a bean in the configuration of the tests.
  */
-@Slf4j
-@NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class LaneSearchIndexes {
+public class LaneSearchIndexes implements LaneMongoInitializer {
+
+    private static final Logger log = LoggerFactory.getLogger(LaneSearchIndexes.class);
 
     private static final Duration TIMEOUT = Duration.ofMinutes(1);
 
-    static void copy(MongoCollection<Document> source, MongoDatabase target, String name) {
+    @Override
+    public void initialize(int lane, MongoDatabase original, MongoDatabase ofTheLane) {
+        for (String name : ofTheLane.listCollectionNames()) {
+            copy(original.getCollection(name), ofTheLane, name);
+        }
+    }
+
+    private static void copy(MongoCollection<Document> source, MongoDatabase target, String name) {
         List<Document> indexes = of(source).stream()
                 .map(index -> {
                     Document copy = new Document("name", index.get("name")).append("definition", index.get("latestDefinition"));

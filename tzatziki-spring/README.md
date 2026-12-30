@@ -276,7 +276,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 | Quartz | its own scheduler, for the ones created by a `SchedulerFactoryBean` |
 | Spring Batch | its own `@StepScope` and `@JobScope` beans; a reader or a writer that keeps a state without them has to be listed in `tzatziki.parallel.beans` |
 | Redis | its own database, with a standalone server and Lettuce, even for the connection factories that are not beans; Redis has 16 by default, which allows 15 lanes |
-| RabbitMQ with Spring | its own exchanges and queues, named after the ones of the application followed by `.tzatziki-lane-<n>` on the server, and its own consumers of each `@RabbitListener`. The application and the steps only see the original names |
+| RabbitMQ | nothing: tag these scenarios `@isolated`, or [copy this adaptation](../skills/tzatziki-lanes/references/rabbitmq.md) in your project |
 | PostgreSQL | [its own database](../tzatziki-spring-jpa/README.md#running-the-scenarios-in-parallel-experimental) |
 | MongoDB | [its own database](../tzatziki-spring-mongodb/README.md#running-the-scenarios-in-parallel-experimental) |
 | Kafka with Spring | [its own broker](../tzatziki-spring-kafka/README.md#running-the-scenarios-in-parallel-experimental) |
@@ -321,8 +321,8 @@ A bean whose `@Scheduled` methods keep a state in a field, static or not, theref
   `HttpURLConnection`, and need `byte-buddy-agent`, which comes with Mockito. Reactor Netty is only supported through Spring
 - `new Thread(...)`, `parallelStream()`, the pools with a `PriorityBlockingQueue`
   and `com.sun.net.httpserver.HttpServer` don't carry the lane
-- the `@Scheduled` methods and the listeners of a Spring context that your steps create themselves don't carry the lane, except
-  the ones of RabbitMQ: decorate their executors with `Lane::wrap`. Such a context also uses the database of its own
+- the `@Scheduled` methods and the listeners of a Spring context that your steps create themselves don't carry the
+  lane: decorate their executors with `Lane::wrap`. Such a context also uses the database of its own
   configuration: give it the url of the lane, that you get with `dataSource.getConnection().getMetaData().getURL()`
 - starting another Spring Boot application in a step resets Logback, hence the appenders added by the steps of the other
   scenarios: add `@isolated` if some of them read the logs with their own appender
@@ -332,9 +332,6 @@ A bean whose `@Scheduled` methods keep a state in a field, static or not, theref
   by the previous one of its lane. Beyond that, a warning is logged and they are no longer waited for
 - `SpringSteps.clearThreadPoolExecutor` only applies to the `@isolated` scenarios
 - `@DirtiesContext`, several Spring contexts and `spring.main.lazy-initialization=true` are not supported
-- RabbitMQ: the exchanges whose name starts with `amq.` are shared by the lanes, the `x-death` headers contain the names of the
-  server, and a queue that isn't declared by a bean has to be declared by the scenario. Add `@isolated` to a scenario that stops a
-  listener or resets the connections
 - `CacheManager` can't be injected by its concrete type
 
 ## Steps local to this library

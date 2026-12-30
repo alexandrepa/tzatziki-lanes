@@ -30,9 +30,6 @@ public class LaneDatabaseContextCustomizerFactory implements ContextCustomizerFa
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
-            if (ClassUtils.isPresent("liquibase.ThreadLocalScopeManager", context.getClassLoader())) {
-                LaneLiquibase.useOneScopePerThread();
-            }
             RootBeanDefinition definition = new RootBeanDefinition(LaneDatabaseBeanPostProcessor.class);
             definition.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_CONSTRUCTOR);
             ((BeanDefinitionRegistry) context.getBeanFactory()).registerBeanDefinition("tzatzikiLaneDatabaseBeanPostProcessor", definition);

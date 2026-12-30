@@ -143,8 +143,11 @@ or `at least` and possibly `in order` the given rows, as a table, a YAML or a Js
 ## Running the scenarios in parallel (experimental)
 
 Once enabled as described in [tzatziki-spring](../tzatziki-spring/README.md#running-the-scenarios-in-parallel-experimental),
-each lane uses its own database, named `<database>_lane<n>`. It is copied, with its indexes, the ones of Atlas Search included, from the one the application
+each lane uses its own database, named `<database>_lane<n>`. It is copied, with its indexes, from the one the application
 started with, and dropped when the application stops.
+
+To complete it, declare a bean of type `LaneMongoInitializer`, called once per lane after the copy. The search indexes of Atlas are
+not copied: use [this one](../skills/tzatziki-lanes/references/mongodb-atlas-search.md).
 
 The lane is chosen by the beans of type `MongoDatabaseFactory`, `MongoTemplate` and `MongoClient`: a client that is not a bean, and
 the reactive driver, are not isolated. Neither are `MongoClient.bulkWrite`, whose namespaces are left as they are, and the

@@ -10,8 +10,8 @@ It is experimental, and disabled until you choose a number of lanes.
 
 There are two dependencies, and you only need one of them:
 
-- `tzatziki-lanes-spring`, for a Spring application. It isolates the beans, threads, HTTP calls, SQL and Mongo databases, Kafka,
-  Redis and RabbitMQ
+- `tzatziki-lanes-spring`, for a Spring application. It isolates the beans, threads, HTTP calls, SQL and Mongo databases, Kafka
+  and Redis
 - `tzatziki-lanes`, without Spring. It gives a lane to each scenario, and your project isolates the rest
 
 If you already use the steps of Tzatziki, you have nothing to add: `tzatziki-spring` brings them.
@@ -51,6 +51,9 @@ What each lane gets, the beans to list in `tzatziki.parallel.beans`, `@isolated`
 [tzatziki-spring](../tzatziki-spring/README.md#running-the-scenarios-in-parallel-experimental). The lines about the steps of
 Tzatziki don't concern you.
 
+The [tzatziki-lanes skill](../skills/tzatziki-lanes/SKILL.md) lets an agent do the whole adaptation of a project: it contains the list
+of what to look for, and what to do for each item.
+
 ## What your project has to do
 
 The steps of Tzatziki do the following by themselves. With your own steps:
@@ -66,6 +69,15 @@ The steps of Tzatziki do the following by themselves. With your own steps:
   yourself, use `LaneBrokers.of(bootstrapServers)`
 - With a database other than PostgreSQL, declare a
   [LaneDataSourceFactory](../tzatziki-spring-jpa/README.md#running-the-scenarios-in-parallel-experimental)
+
+### What isn't part of the library
+
+The library only isolates what most Spring projects have. These adaptations are to be copied in the projects that need them:
+
+- [RabbitMQ](../skills/tzatziki-lanes/references/rabbitmq.md)
+- [Liquibase 4, when it is called while the scenarios run](../skills/tzatziki-lanes/references/liquibase.md)
+- [the search indexes of MongoDB Atlas](../skills/tzatziki-lanes/references/mongodb-atlas-search.md)
+- [any other resource](../skills/tzatziki-lanes/references/other-resources.md)
 
 ### HTTP mocks
 

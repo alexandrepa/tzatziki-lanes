@@ -1,16 +1,16 @@
-package com.decathlon.tzatziki.lanes.spring;
+package lanes.rabbitmq;
 
 import com.decathlon.tzatziki.lanes.Lane;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Consumer;
 import com.rabbitmq.client.Envelope;
 import com.rabbitmq.client.ShutdownSignalException;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import net.bytebuddy.agent.ByteBuddyAgent;
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer;
 import org.springframework.amqp.rabbit.listener.DirectReplyToMessageListenerContainer;
@@ -35,9 +35,9 @@ import static net.bytebuddy.matcher.ElementMatchers.takesNoArguments;
  * Gives each lane its own exchanges and queues of the RabbitMQ server, and its own consumers of the listeners. Their names are
  * only different for the server: neither the application nor the steps see it.
  */
-@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class LaneRabbit {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(LaneRabbit.class);
     private static final String SUFFIX = ".tzatziki-lane-";
     private static final Pattern SUFFIXED = Pattern.compile("(.+)\\.tzatziki-lane-\\d+", Pattern.DOTALL);
     private static final String SERVER_PREFIX = "amq.";
@@ -59,10 +59,16 @@ public final class LaneRabbit {
 
     private static boolean installed = false;
 
+    private LaneRabbit() {
+    }
+
     static synchronized void install() {
         if (installed) {
             return;
         }
+        // loaded before the agent, which would otherwise load it again while transforming it, since an advice refers to it
+        Class<?> loaded = RabbitAdmin.class;
+        LOGGER.debug("the lanes isolate the exchanges and the queues of {}", loaded);
         new AgentBuilder.Default()
                 .disableClassFormatChanges()
                 .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)

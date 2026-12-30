@@ -18,6 +18,19 @@ Use this skill whenever you want to:
 
 The skill knows every legal Tzatziki step pattern, follows a structured validation workflow, and will run the generated tests to ensure zero undefined-step errors before considering the task done.
 
+### `tzatziki-lanes`
+
+Adapts an existing Cucumber project, even without the steps of Tzatziki, so that its scenarios run in parallel with
+[the lanes](../tzatziki-lanes/README.md).
+
+Use this skill whenever you want to:
+- Speed up a Cucumber suite by running its scenarios in parallel on the same application
+- Know what a project shares between its scenarios, and isolate it: databases, RabbitMQ, Liquibase, Atlas Search, mocks, static fields…
+- Fix the scenarios that fail or become flaky once they run in parallel
+
+Its `assets` are the templates to copy in the projects. The tests of `tzatziki-spring` and `tzatziki-lanes-spring` compile and run them,
+so that they keep working.
+
 ## Installation
 
 Install all skills from this repository into your agent environment with:

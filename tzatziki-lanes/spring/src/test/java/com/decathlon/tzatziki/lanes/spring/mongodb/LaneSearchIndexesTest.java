@@ -4,6 +4,7 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import lanes.atlas.LaneSearchIndexes;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.mongodb.MongoDBAtlasLocalContainer;
@@ -26,7 +27,7 @@ class LaneSearchIndexesTest {
 
                 MongoDatabase lane = client.getDatabase("app_lane2");
                 lane.getCollection("users").insertOne(new Document("firstName", "Luke"));
-                LaneSearchIndexes.copy(source, lane, "users");
+                new LaneSearchIndexes().initialize(2, client.getDatabase("app"), lane);
 
                 assertThat(lane.getCollection("users").aggregate(List.of(
                         Document.parse("{$search: {index: 'names', text: {query: 'luke', path: 'firstName'}}}"))))

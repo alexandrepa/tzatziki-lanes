@@ -3,6 +3,8 @@ package com.decathlon.tzatziki.steps;
 import com.decathlon.tzatziki.app.TestApplication;
 import com.decathlon.tzatziki.utils.TypeParser;
 import io.cucumber.spring.CucumberContextConfiguration;
+import liquibase.Scope;
+import liquibase.ThreadLocalScopeManager;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
@@ -23,6 +25,8 @@ public class TestApplicationSteps {
 
     static {
         TypeParser.setDefaultPackage("com.decathlon");
+        // several scenarios migrate their schemas at the same time, see the tzatziki-lanes skill
+        Scope.setScopeManager(new ThreadLocalScopeManager());
     }
 
     private static final PostgreSQLContainer<?> postgres =
