@@ -71,7 +71,8 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneBeanPostProcessor", new RootBeanDefinition(LaneBeanPostProcessor.class));
             registry.registerBeanDefinition("tzatzikiLaneBeans", new RootBeanDefinition(LaneBeans.class));
-            if (ClassUtils.isPresent("jakarta.servlet.Filter", context.getClassLoader())) {
+            if (ClassUtils.isPresent("jakarta.servlet.Filter", context.getClassLoader())
+                    && ClassUtils.isPresent("org.springframework.web.filter.OncePerRequestFilter", context.getClassLoader())) {
                 registry.registerBeanDefinition("tzatzikiLaneFilter", new RootBeanDefinition(LaneFilter.class));
             }
             if (ClassUtils.isPresent("reactor.core.publisher.Hooks", context.getClassLoader())) {

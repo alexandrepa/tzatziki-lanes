@@ -5,15 +5,19 @@ import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.cache.interceptor.SimpleKey;
 import org.springframework.cache.support.SimpleCacheManager;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.core.task.support.TaskExecutorAdapter;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.context.MergedContextConfiguration;
 import org.springframework.util.SerializationUtils;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.Serializable;
 import java.time.Duration;
@@ -28,6 +32,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LaneBeanPostProcessorParallelTest {
 
     private final LaneBeanPostProcessor postProcessor = new LaneBeanPostProcessor();
+
+    /**
+     * WireMock, which comes with Tzatziki, adds the API of the servlets to an application that doesn't have Spring Web.
+     */
+    @Test
+    void an_application_without_spring_web_can_start() {
+        try (GenericApplicationContext context = new GenericApplicationContext()) {
+            context.setClassLoader(new FilteredClassLoader(OncePerRequestFilter.class));
+            MergedContextConfiguration configuration = new MergedContextConfiguration(getClass(), null, null, null, null);
+
+            new LaneContextCustomizerFactory.LaneContextCustomizer().customizeContext(context, configuration);
+
+            assertThat(context.containsBeanDefinition("tzatzikiLaneBeanPostProcessor")).isTrue();
+            assertThat(context.containsBeanDefinition("tzatzikiLaneFilter")).isFalse();
+        }
+    }
 
     static List<Object> keys() {
         return List.of("key", new SimpleKey("key", 1));
