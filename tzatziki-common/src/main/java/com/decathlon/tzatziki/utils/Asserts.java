@@ -364,22 +364,12 @@ public class Asserts {
      * Runs with another default timeout, without affecting the scenarios running in the other lanes.
      */
     public static void withDefaultTimeOut(Duration timeOut, Runnable runnable) {
-        if (Lane.isParallel()) {
-            Duration previous = LANE_TIME_OUT.get();
-            LANE_TIME_OUT.set(timeOut);
-            try {
-                runnable.run();
-            } finally {
-                LANE_TIME_OUT.set(previous);
-            }
-        } else {
-            Duration previous = defaultTimeOut;
-            defaultTimeOut = timeOut;
-            try {
-                runnable.run();
-            } finally {
-                defaultTimeOut = previous;
-            }
+        Duration previous = LANE_TIME_OUT.get();
+        LANE_TIME_OUT.set(timeOut);
+        try {
+            runnable.run();
+        } finally {
+            LANE_TIME_OUT.set(previous);
         }
     }
 

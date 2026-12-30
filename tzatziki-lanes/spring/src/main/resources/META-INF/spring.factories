@@ -1,6 +1,2 @@
-org.springframework.test.context.ContextCustomizerFactory=\
-com.decathlon.tzatziki.lanes.spring.LaneContextCustomizerFactory,\
-com.decathlon.tzatziki.lanes.spring.jpa.LaneDatabaseContextCustomizerFactory,\
-com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoContextCustomizerFactory,\
-com.decathlon.tzatziki.lanes.spring.kafka.LaneKafkaContextCustomizerFactory
+org.springframework.test.context.ContextCustomizerFactory=com.decathlon.tzatziki.lanes.spring.LaneContextCustomizerFactory
 org.springframework.test.context.TestExecutionListener=com.decathlon.tzatziki.lanes.spring.LaneTestExecutionListener

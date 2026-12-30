@@ -3,7 +3,10 @@ package com.decathlon.tzatziki.lanes.spring.kafka;
 import com.decathlon.tzatziki.lanes.Lane;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.kafka.config.AbstractKafkaListenerContainerFactory;
 import org.springframework.kafka.config.ContainerCustomizer;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -28,8 +31,16 @@ import java.util.stream.Stream;
 @Slf4j
 public class LaneKafkaBeanPostProcessor implements BeanPostProcessor, DisposableBean {
 
-    private final Map<DefaultKafkaProducerFactory<?, ?>, LaneProducerFactory<?, ?>> producerFactories = Collections.synchronizedMap(new IdentityHashMap<>());
+    private final Map<DefaultKafkaProducerFactory<?, ?>, DefaultKafkaProducerFactory<?, ?>> producerFactories = Collections.synchronizedMap(new IdentityHashMap<>());
     private final Set<Object> multipliedContainers = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
+    public static void register(BeanDefinitionRegistry registry) {
+        LaneSeeks.install();
+        LaneListeners.install();
+        registry.registerBeanDefinition("tzatzikiLaneKafkaBeanPostProcessor", new RootBeanDefinition(LaneKafkaBeanPostProcessor.class));
+        registry.registerBeanDefinition("tzatzikiLaneKafkaTopics",
+                new RootBeanDefinition(LaneKafkaTopics.class, AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR, false));
+    }
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
@@ -54,10 +65,10 @@ public class LaneKafkaBeanPostProcessor implements BeanPostProcessor, Disposable
         return bean;
     }
 
-    private LaneProducerFactory<?, ?> laneProducerFactory(DefaultKafkaProducerFactory<?, ?> producerFactory) {
-        return producerFactory instanceof LaneProducerFactory<?, ?> laneProducerFactory
-                ? laneProducerFactory
-                : producerFactories.computeIfAbsent(producerFactory, LaneProducerFactory::new);
+    private DefaultKafkaProducerFactory<?, ?> laneProducerFactory(DefaultKafkaProducerFactory<?, ?> producerFactory) {
+        return producerFactories.containsValue(producerFactory)
+                ? producerFactory
+                : producerFactories.computeIfAbsent(producerFactory, LaneProducerFactory::proxyOf);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -100,6 +111,6 @@ public class LaneKafkaBeanPostProcessor implements BeanPostProcessor, Disposable
 
     @Override
     public void destroy() {
-        producerFactories.values().forEach(LaneProducerFactory::destroy);
+        producerFactories.values().forEach(DefaultKafkaProducerFactory::destroy);
     }
 }

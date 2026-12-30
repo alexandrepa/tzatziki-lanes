@@ -3,8 +3,6 @@ package com.decathlon.tzatziki.lanes.spring;
 import com.decathlon.tzatziki.lanes.Lane;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import net.bytebuddy.agent.ByteBuddyAgent;
-import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.matcher.ElementMatchers;
 import org.springframework.core.env.Environment;
@@ -30,21 +28,11 @@ public final class LaneRequests {
     private static final Set<String> LOCALHOST = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
 
     private static volatile Environment application;
-    private static boolean installed = false;
 
-    static synchronized void install(Environment environment) {
+    static void install(Environment environment) {
         application = environment;
-        if (installed) {
-            return;
-        }
-        // exposes the bridge
-        LanePools.install();
         LanePools.setInBridge("laneOfRequests", (BiFunction<String, Integer, String>) LaneRequests::laneOfRequestTo);
-        new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(AgentBuilder.RedefinitionStrategy.Listener.ErrorEscalating.FAIL_FAST)
-                .ignore(ElementMatchers.none())
+        LaneInstrumentation.install(LaneRequests.class, agent -> agent
                 .type(ElementMatchers.namedOneOf(
                         "org.apache.hc.client5.http.impl.classic.InternalHttpClient",
                         "org.apache.http.impl.client.InternalHttpClient",
@@ -60,9 +48,7 @@ public final class LaneRequests {
                         // the other constructors call this one
                         .on(ElementMatchers.isConstructor().and(ElementMatchers.takesArguments(3))
                                 .and(ElementMatchers.takesArgument(0, URL.class))
-                                .and(ElementMatchers.takesArgument(1, Proxy.class)))))
-                .installOn(ByteBuddyAgent.install());
-        installed = true;
+                                .and(ElementMatchers.takesArgument(1, Proxy.class))))));
     }
 
     /**

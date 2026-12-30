@@ -47,7 +47,7 @@ public final class LaneConsumers {
     /**
      * @param index the one of the child container in the ConcurrentMessageListenerContainer
      */
-    public static int laneOfChildContainer(int index) {
+    static int laneOfChildContainer(int index) {
         return index % Lane.count() + 1;
     }
 

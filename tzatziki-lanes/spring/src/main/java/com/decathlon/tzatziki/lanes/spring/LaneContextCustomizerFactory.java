@@ -2,8 +2,10 @@ package com.decathlon.tzatziki.lanes.spring;
 
 import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.lanes.LaneProxySelector;
+import com.decathlon.tzatziki.lanes.spring.jpa.LaneDatabaseBeanPostProcessor;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneKafkaBeanPostProcessor;
+import com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoBeanPostProcessor;
 import io.cucumber.spring.CucumberContextConfiguration;
-import lombok.extern.slf4j.Slf4j;
 import net.bytebuddy.ByteBuddy;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
@@ -27,7 +29,6 @@ import java.util.Set;
 /**
  * Makes the application aware of the {@link Lane}s when the scenarios are executed in parallel, does nothing otherwise.
  */
-@Slf4j
 public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
 
     private static final Set<Class<?>> BOOTSTRAPPED = new HashSet<>();
@@ -67,42 +68,54 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
             neverPause(mergedConfig);
             // before the creation of the beans, since the HttpClient of the JDK reads the default selector when it is built
             LaneProxySelector.install();
-            if (ClassUtils.isPresent("net.bytebuddy.agent.ByteBuddyAgent", context.getClassLoader())) {
-                requireSupportedJava();
-                LanePools.install();
-                if (LaneBeanPostProcessor.REDIS) {
-                    LaneRedisConnections.install();
-                }
-                LaneHttpClients.install();
-                LaneRequests.install(context.getEnvironment());
-                if (ClassUtils.isPresent("org.mockito.Mockito", context.getClassLoader())) {
-                    LaneMocks.install(context);
-                }
-            } else {
-                log.warn("add net.bytebuddy:byte-buddy-agent (or Mockito) to the test classpath if your scenarios running in parallel use thread pools that are not beans");
+            requireByteBuddy();
+            LanePools.install();
+            LaneHttpClients.install();
+            LaneRequests.install(context.getEnvironment());
+            if (LaneBeanPostProcessor.REDIS) {
+                LaneRedis.install();
             }
-            if (ClassUtils.isPresent("org.springframework.batch.core.scope.context.StepSynchronizationManager", context.getClassLoader())) {
+            if (isPresent("org.mockito.Mockito", context)) {
+                LaneMocks.install(context);
+            }
+            if (isPresent("org.springframework.batch.core.scope.context.StepSynchronizationManager", context)) {
                 LaneBatch.install();
             }
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneBeanPostProcessor", new RootBeanDefinition(LaneBeanPostProcessor.class));
             registry.registerBeanDefinition("tzatzikiLaneBeans", new RootBeanDefinition(LaneBeans.class));
-            if (ClassUtils.isPresent("jakarta.servlet.Filter", context.getClassLoader())
-                    && ClassUtils.isPresent("org.springframework.web.filter.OncePerRequestFilter", context.getClassLoader())) {
+            if (isPresent("jakarta.servlet.Filter", context)
+                    && isPresent("org.springframework.web.filter.OncePerRequestFilter", context)) {
                 registry.registerBeanDefinition("tzatzikiLaneFilter", new RootBeanDefinition(LaneFilter.class));
             }
-            if (ClassUtils.isPresent("reactor.core.publisher.Hooks", context.getClassLoader())) {
-                if (ClassUtils.isPresent("org.springframework.web.server.WebFilter", context.getClassLoader())) {
+            if (isPresent("reactor.core.publisher.Hooks", context)) {
+                if (isPresent("org.springframework.web.server.WebFilter", context)) {
                     registry.registerBeanDefinition("tzatzikiLaneWebFilter", new RootBeanDefinition(LaneWebFilter.class));
                 }
                 LaneThreadLocalAccessor.register();
             }
+            if (isPresent("org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource", context)) {
+                LaneDatabaseBeanPostProcessor.register(registry);
+            }
+            if (isPresent("org.springframework.data.mongodb.core.MongoTemplate", context) && isPresent("com.mongodb.client.MongoClient", context)) {
+                registry.registerBeanDefinition("tzatzikiLaneMongoBeanPostProcessor", new RootBeanDefinition(LaneMongoBeanPostProcessor.class));
+            }
+            if (isPresent("org.springframework.kafka.core.KafkaTemplate", context)) {
+                LaneKafkaBeanPostProcessor.register(registry);
+            }
+        }
+
+        private static boolean isPresent(String className, ConfigurableApplicationContext context) {
+            return ClassUtils.isPresent(className, context.getClassLoader());
         }
 
         /**
          * The errors of the agents are ignored by the JVM: the scenarios would fail later, without any lane in their requests.
          */
-        private static void requireSupportedJava() {
+        private static void requireByteBuddy() {
+            if (!ClassUtils.isPresent("net.bytebuddy.agent.ByteBuddyAgent", LaneContextCustomizer.class.getClassLoader())) {
+                throw new IllegalStateException("tzatziki.parallel.lanes needs net.bytebuddy:byte-buddy-agent, that Mockito brings: add one of them to the test classpath");
+            }
             try {
                 new ByteBuddy().redefine(URLConnection.class).make();
             } catch (IllegalArgumentException e) {

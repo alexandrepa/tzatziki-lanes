@@ -1,10 +1,9 @@
 package com.decathlon.tzatziki.lanes.spring.kafka;
 
 import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.spring.LaneInstrumentation;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import net.bytebuddy.agent.ByteBuddyAgent;
-import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.description.method.MethodDescription;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
@@ -42,16 +41,8 @@ public final class LaneListeners {
     private static final ThreadLocal<Integer> STARTING = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> CONSUMING = new ThreadLocal<>();
 
-    private static boolean installed = false;
-
-    static synchronized void install() {
-        if (installed) {
-            return;
-        }
-        new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(AgentBuilder.RedefinitionStrategy.Listener.ErrorEscalating.FAIL_FAST)
+    static void install() {
+        LaneInstrumentation.install(LaneListeners.class, agent -> agent
                 .type(ElementMatchers.namedOneOf(LISTENER_PACKAGE + "AbstractMessageListenerContainer", LISTENER_PACKAGE + "ConcurrentMessageListenerContainer"))
                 .transform((builder, type, classLoader, module, domain) -> builder
                         .visit(Advice.to(StartAdvice.class).on(concrete("start").and(takesNoArguments())))
@@ -61,9 +52,7 @@ public final class LaneListeners {
                         .visit(Advice.to(ResumeAdvice.class).on(concrete("resume")))
                         .visit(Advice.to(IsRunningAdvice.class).on(concrete("isRunning")))
                         .visit(Advice.to(IsPauseRequestedAdvice.class).on(concrete("isPauseRequested")))
-                        .visit(Advice.to(IsPausedAdvice.class).on(concrete("isContainerPaused"))))
-                .installOn(ByteBuddyAgent.install());
-        installed = true;
+                        .visit(Advice.to(IsPausedAdvice.class).on(concrete("isContainerPaused")))));
     }
 
     private static ElementMatcher.Junction<MethodDescription> concrete(String name) {

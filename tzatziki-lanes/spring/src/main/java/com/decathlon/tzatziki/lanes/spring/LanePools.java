@@ -4,7 +4,6 @@ import com.decathlon.tzatziki.lanes.Lane;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import net.bytebuddy.agent.ByteBuddyAgent;
-import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.matcher.ElementMatchers;
 
@@ -35,20 +34,13 @@ import java.util.jar.JarOutputStream;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class LanePools {
 
-    private static boolean installed = false;
+    static {
+        exposeBridge(ByteBuddyAgent.install());
+    }
 
-    static synchronized void install() {
-        if (installed) {
-            return;
-        }
-        Instrumentation instrumentation = ByteBuddyAgent.install();
-        exposeBridge(instrumentation);
+    static void install() {
         setInBridge("wrapper", (UnaryOperator<Runnable>) task -> Lane.isBound() ? Lane.wrap(task) : task);
-        new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(AgentBuilder.RedefinitionStrategy.Listener.ErrorEscalating.FAIL_FAST)
-                .ignore(ElementMatchers.none())
+        LaneInstrumentation.install(LanePools.class, agent -> agent
                 .type(ElementMatchers.is(ThreadPoolExecutor.class))
                 .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(ThreadPoolAdvice.class)
                         .on(ElementMatchers.named("execute").and(ElementMatchers.takesArguments(Runnable.class)))))
@@ -64,9 +56,7 @@ final class LanePools {
                                 .and(ElementMatchers.takesArgument(0, Callable.class)))))
                 .type(ElementMatchers.is(SimpleAsyncTaskExecutor.class))
                 .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(SimpleAsyncTaskExecutorAdvice.class)
-                        .on(ElementMatchers.named("doExecute").and(ElementMatchers.takesArguments(Runnable.class)))))
-                .installOn(instrumentation);
-        installed = true;
+                        .on(ElementMatchers.named("doExecute").and(ElementMatchers.takesArguments(Runnable.class))))));
     }
 
     private static void exposeBridge(Instrumentation instrumentation) {

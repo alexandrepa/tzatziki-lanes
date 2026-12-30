@@ -6,8 +6,6 @@ import com.decathlon.tzatziki.lanes.LaneServers;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.SneakyThrows;
-import net.bytebuddy.agent.ByteBuddyAgent;
-import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
 import net.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.bytebuddy.matcher.ElementMatchers;
@@ -26,16 +24,8 @@ import java.util.function.Function;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class LaneHttpClients {
 
-    private static boolean installed = false;
-
-    static synchronized void install() {
-        if (installed) {
-            return;
-        }
-        new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(AgentBuilder.RedefinitionStrategy.Listener.ErrorEscalating.FAIL_FAST)
+    static void install() {
+        LaneInstrumentation.install(LaneHttpClients.class, agent -> agent
                 .type(ElementMatchers.namedOneOf(
                         "org.apache.hc.client5.http.impl.routing.DefaultRoutePlanner",
                         "org.apache.http.impl.conn.DefaultRoutePlanner"))
@@ -46,9 +36,7 @@ public final class LaneHttpClients {
                         .on(ElementMatchers.named("connect").and(ElementMatchers.takesArgument(1, URI.class)))))
                 .type(ElementMatchers.named("org.springframework.http.client.ReactorClientHttpRequestFactory"))
                 .transform((builder, type, classLoader, module, domain) -> builder.visit(Advice.to(RestClientAdvice.class)
-                        .on(ElementMatchers.named("createRequest").and(ElementMatchers.takesArgument(0, URI.class)))))
-                .installOn(ByteBuddyAgent.install());
-        installed = true;
+                        .on(ElementMatchers.named("createRequest").and(ElementMatchers.takesArgument(0, URI.class))))));
     }
 
     /**

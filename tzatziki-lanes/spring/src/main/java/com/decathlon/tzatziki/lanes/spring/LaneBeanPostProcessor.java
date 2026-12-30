@@ -3,7 +3,6 @@ package com.decathlon.tzatziki.lanes.spring;
 import com.decathlon.tzatziki.lanes.Lane;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.cache.CacheManager;
@@ -20,16 +19,14 @@ import java.util.Arrays;
 import java.util.concurrent.Executor;
 
 /**
- * Carries the lane to the threads of the executors and of the schedulers, isolates the caches per lane, and routes the
- * RestClients to the mocks of the lane.
+ * Carries the lane to the threads of the executors and of the schedulers, and isolates the caches per lane.
  */
-public class LaneBeanPostProcessor implements BeanPostProcessor, BeanFactoryAware, DisposableBean {
+public class LaneBeanPostProcessor implements BeanPostProcessor, BeanFactoryAware {
 
-    private static final boolean REST_CLIENT = ClassUtils.isPresent("org.springframework.web.client.RestClient", LaneBeanPostProcessor.class.getClassLoader());
     static final boolean REDIS = ClassUtils.isPresent("org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory", LaneBeanPostProcessor.class.getClassLoader())
             && ClassUtils.isPresent("io.lettuce.core.RedisClient", LaneBeanPostProcessor.class.getClassLoader());
 
-    private final LaneRedis redis = REDIS ? new LaneRedis() : null;
+    private boolean redisRouted;
     private ConfigurableListableBeanFactory beanFactory;
 
     @Override
@@ -52,10 +49,8 @@ public class LaneBeanPostProcessor implements BeanPostProcessor, BeanFactoryAwar
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof CacheManager cacheManager) {
-            if (redis != null && redis.isRouted() && LaneRedis.isRedisCacheManager(bean)) {
-                return bean;
-            }
-            return new LaneCacheManager(cacheManager);
+            // each lane already has its own database
+            return redisRouted && LaneRedis.isCacheManager(bean) ? bean : new LaneCacheManager(cacheManager);
         }
         if (bean instanceof TaskScheduler || (bean instanceof TaskExecutor && !isDecorated(bean))) {
             return LaneCarrier.proxy(bean, isExtensible(bean.getClass()));
@@ -63,15 +58,8 @@ public class LaneBeanPostProcessor implements BeanPostProcessor, BeanFactoryAwar
         if (bean instanceof Executor && !isDecorated(bean) && isDeclaredAsAnInterface(beanName)) {
             return LaneCarrier.proxy(bean, false);
         }
-        Object result = redis == null ? bean : redis.routed(bean);
-        return REST_CLIENT ? LaneRestClient.routed(result) : result;
-    }
-
-    @Override
-    public void destroy() {
-        if (redis != null) {
-            redis.close();
-        }
+        redisRouted |= REDIS && LaneRedis.isRoutable(bean);
+        return bean;
     }
 
     // a final method would be executed on the proxy itself, whose fields are empty

@@ -34,7 +34,7 @@ class LaneDataSourceFactoryTest {
     void start() {
         CREATED.clear();
         context = new AnnotationConfigApplicationContext();
-        new LaneDatabaseContextCustomizerFactory.LaneDatabaseContextCustomizer().customizeContext(context, null);
+        LaneDatabaseBeanPostProcessor.register(context);
         context.register(Config.class);
         context.refresh();
     }

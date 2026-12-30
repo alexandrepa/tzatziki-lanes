@@ -2,63 +2,66 @@ package com.decathlon.tzatziki.lanes.spring;
 
 import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.lanes.LaneLocal;
-import org.springframework.aop.TargetSource;
-import org.springframework.aop.framework.ProxyFactory;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import net.bytebuddy.asm.Advice;
+import net.bytebuddy.implementation.bytecode.assign.Assigner;
+import net.bytebuddy.matcher.ElementMatchers;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Gives each lane its own logical database of the Redis server. The threads without a lane use the one of the application.
+ * Gives each lane its own logical database of the Redis server, whether the {@link LettuceConnectionFactory} is a bean or not.
+ * The threads without a lane use the one of the application.
  */
-class LaneRedis {
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class LaneRedis {
 
-    private final List<LaneLocal<LettuceConnectionFactory>> factories = new CopyOnWriteArrayList<>();
-
-    static boolean isRedisCacheManager(Object bean) {
-        return bean instanceof RedisCacheManager;
+    private static final Map<LettuceConnectionFactory, LaneLocal<LettuceConnectionFactory>> FACTORIES = new ConcurrentHashMap<>();
+    static void install() {
+        LaneInstrumentation.install(LaneRedis.class, agent -> agent
+                .type(ElementMatchers.named("org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory"))
+                .transform((builder, type, classLoader, module, domain) -> builder
+                        .visit(Advice.to(ConnectionAdvice.class).on(ElementMatchers.named("getConnection").and(ElementMatchers.takesNoArguments())))
+                        .visit(Advice.to(ReactiveConnectionAdvice.class).on(ElementMatchers.named("getReactiveConnection").and(ElementMatchers.takesNoArguments())))
+                        .visit(Advice.to(DestroyAdvice.class).on(ElementMatchers.named("destroy").and(ElementMatchers.takesNoArguments())))));
     }
 
     /**
-     * whether there is nothing else to do for the caches stored in Redis
+     * the factory to use instead of this one, or null to keep it. Public, since it is called from the instrumented class.
      */
-    boolean isRouted() {
-        return !factories.isEmpty();
-    }
-
-    Object routed(Object bean) {
-        if (!(bean instanceof LettuceConnectionFactory factory) || !isRoutable(factory)) {
-            return bean;
+    public static LettuceConnectionFactory ofTheLane(LettuceConnectionFactory factory) {
+        if (!Lane.isBound() || factory instanceof LaneConnectionFactory || !isRoutable(factory)) {
+            return null;
         }
-        LaneLocal<LettuceConnectionFactory> perLane = new LaneLocal<>(() -> Lane.isBound() ? inDatabaseOfTheLane(factory) : factory);
-        factories.add(perLane);
-        ProxyFactory proxy = new ProxyFactory();
-        proxy.setProxyTargetClass(true);
-        proxy.setTargetClass(factory.getClass());
-        proxy.setTargetSource(new TargetSource() {
-            @Override
-            public Class<?> getTargetClass() {
-                return factory.getClass();
-            }
-
-            @Override
-            public Object getTarget() {
-                return perLane.get();
-            }
-        });
-        return proxy.getProxy(factory.getClass().getClassLoader());
+        return FACTORIES.computeIfAbsent(factory, original -> new LaneLocal<>(() -> inDatabaseOfTheLane(original))).get();
     }
 
-    static boolean isRoutable(LettuceConnectionFactory factory) {
+    public static void destroy(LettuceConnectionFactory factory) {
+        LaneLocal<LettuceConnectionFactory> perLane = FACTORIES.remove(factory);
+        if (perLane != null) {
+            perLane.all().forEach(LettuceConnectionFactory::destroy);
+        }
+    }
+
+    static boolean isRoutable(Object bean) {
+        return bean instanceof LettuceConnectionFactory factory && isRoutable(factory);
+    }
+
+    static boolean isCacheManager(Object bean) {
+        return bean instanceof RedisCacheManager;
+    }
+
+    private static boolean isRoutable(LettuceConnectionFactory factory) {
         return !factory.isClusterAware() && !factory.isRedisSentinelAware();
     }
 
-    static LettuceConnectionFactory inDatabaseOfTheLane(LettuceConnectionFactory factory) {
+    private static LettuceConnectionFactory inDatabaseOfTheLane(LettuceConnectionFactory factory) {
         RedisStandaloneConfiguration source = factory.getStandaloneConfiguration();
         RedisStandaloneConfiguration configuration = new RedisStandaloneConfiguration(source.getHostName(), source.getPort());
         configuration.setUsername(source.getUsername());
@@ -73,15 +76,46 @@ class LaneRedis {
         return result;
     }
 
-    void close() {
-        List<LettuceConnectionFactory> all = new ArrayList<>();
-        factories.forEach(perLane -> all.addAll(perLane.all()));
-        all.forEach(LettuceConnectionFactory::destroy);
-    }
-
     static class LaneConnectionFactory extends LettuceConnectionFactory {
         LaneConnectionFactory(RedisStandaloneConfiguration configuration, LettuceClientConfiguration clientConfiguration) {
             super(configuration, clientConfiguration);
+        }
+    }
+
+    static class ConnectionAdvice {
+        @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
+        static LettuceConnectionFactory enter(@Advice.This LettuceConnectionFactory factory) {
+            return LaneRedis.ofTheLane(factory);
+        }
+
+        @Advice.OnMethodExit
+        static void exit(@Advice.Enter LettuceConnectionFactory ofTheLane,
+                         @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object connection) {
+            if (ofTheLane != null) {
+                connection = ofTheLane.getConnection();
+            }
+        }
+    }
+
+    static class ReactiveConnectionAdvice {
+        @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
+        static LettuceConnectionFactory enter(@Advice.This LettuceConnectionFactory factory) {
+            return LaneRedis.ofTheLane(factory);
+        }
+
+        @Advice.OnMethodExit
+        static void exit(@Advice.Enter LettuceConnectionFactory ofTheLane,
+                         @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object connection) {
+            if (ofTheLane != null) {
+                connection = ofTheLane.getReactiveConnection();
+            }
+        }
+    }
+
+    static class DestroyAdvice {
+        @Advice.OnMethodEnter
+        static void destroy(@Advice.This LettuceConnectionFactory factory) {
+            LaneRedis.destroy(factory);
         }
     }
 }

@@ -4,6 +4,9 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.support.AbstractBeanDefinition;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.lookup.AbstractRoutingDataSource;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -22,8 +25,7 @@ public class LaneDatabaseBeanPostProcessor implements BeanPostProcessor, Disposa
 
     private static final String POOLED_OPTIMIZER = "hibernate.id.optimizer.pooled.preferred";
 
-    private static final boolean HIBERNATE = isPresent("org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean")
-            && isPresent("org.hibernate.id.enhanced.PooledOptimizer");
+    private static final boolean JPA = isPresent("org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean");
     private static final boolean HIKARI = isPresent("com.zaxxer.hikari.HikariDataSource");
 
     private final ObjectProvider<LaneDataSourceFactory> factories;
@@ -34,11 +36,17 @@ public class LaneDatabaseBeanPostProcessor implements BeanPostProcessor, Disposa
         this.factories = factories;
     }
 
+    public static void register(BeanDefinitionRegistry registry) {
+        RootBeanDefinition definition = new RootBeanDefinition(LaneDatabaseBeanPostProcessor.class);
+        definition.setAutowireMode(AbstractBeanDefinition.AUTOWIRE_CONSTRUCTOR);
+        registry.registerBeanDefinition("tzatzikiLaneDatabaseBeanPostProcessor", definition);
+    }
+
     @Override
     public Object postProcessBeforeInitialization(Object bean, String beanName) {
-        if (HIBERNATE && bean instanceof LocalContainerEntityManagerFactoryBean entityManagerFactory) {
+        if (JPA && bean instanceof LocalContainerEntityManagerFactoryBean entityManagerFactory) {
             Map<String, Object> properties = entityManagerFactory.getJpaPropertyMap();
-            Object optimizer = properties.putIfAbsent(POOLED_OPTIMIZER, LanePooledOptimizer.class.getName());
+            Object optimizer = properties.putIfAbsent(POOLED_OPTIMIZER, "none");
             if (optimizer != null && !"none".equals(optimizer)) {
                 throw new IllegalStateException("%s=%s can't be used when running the scenarios in parallel: the ids reserved by a lane would be used by the others"
                         .formatted(POOLED_OPTIMIZER, optimizer));

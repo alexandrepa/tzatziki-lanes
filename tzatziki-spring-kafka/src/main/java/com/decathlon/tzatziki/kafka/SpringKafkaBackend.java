@@ -1,7 +1,6 @@
 package com.decathlon.tzatziki.kafka;
 
 import com.decathlon.tzatziki.lanes.spring.kafka.LaneBrokers;
-import com.decathlon.tzatziki.lanes.spring.kafka.LaneConsumers;
 import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.utils.Methods;
@@ -16,14 +15,12 @@ import org.apache.kafka.common.TopicPartition;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.kafka.support.SendResult;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static com.decathlon.tzatziki.utils.Asserts.awaitUntil;
@@ -234,28 +231,15 @@ public class SpringKafkaBackend implements KafkaBackend {
         if (listeners == null) {
             return KafkaBackend.super.stopConsumersOf(groupId);
         }
-        List<? extends MessageListenerContainer> stopped = listeners.getAllListenerContainers().stream()
+        // with lanes, only the consumers of this one are stopped, see LaneListeners
+        List<MessageListenerContainer> stopped = listeners.getAllListenerContainers().stream()
                 .filter(container -> groupId.equals(container.getGroupId()))
-                .flatMap(SpringKafkaBackend::consumersOf)
                 .filter(MessageListenerContainer::isRunning)
                 .toList();
         CompletableFuture.allOf(stopped.stream()
                 .map(container -> CompletableFuture.runAsync(container::stop))
                 .toArray(CompletableFuture[]::new)).join();
         return () -> stopped.forEach(MessageListenerContainer::start);
-    }
-
-    /**
-     * The other lanes are still using their own consumers of the same container.
-     */
-    private static Stream<? extends MessageListenerContainer> consumersOf(MessageListenerContainer container) {
-        if (container instanceof ConcurrentMessageListenerContainer<?, ?> concurrentContainer) {
-            List<? extends MessageListenerContainer> consumers = concurrentContainer.getContainers();
-            return IntStream.range(0, consumers.size())
-                    .filter(index -> !Lane.isParallel() || LaneConsumers.laneOfChildContainer(index) == Lane.current())
-                    .mapToObj(consumers::get);
-        }
-        return Stream.of(container);
     }
 
     // ===== Admin =====
