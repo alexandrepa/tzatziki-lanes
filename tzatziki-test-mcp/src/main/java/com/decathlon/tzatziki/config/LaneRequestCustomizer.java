@@ -1,6 +1,6 @@
 package com.decathlon.tzatziki.config;
 
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
 import io.modelcontextprotocol.common.McpTransportContext;
 

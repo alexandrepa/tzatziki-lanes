@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.utils;
 
+import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.steps.HttpSteps;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;

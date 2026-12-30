@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.kafka;
 
-import com.decathlon.tzatziki.utils.Lane;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

@@ -1,5 +1,7 @@
 package com.decathlon.tzatziki.utils;
 
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.steps.ObjectSteps;
 import com.google.common.base.Splitter;
 import io.cucumber.core.runner.SkipStepException;

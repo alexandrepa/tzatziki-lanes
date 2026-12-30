@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.utils;
 
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.joestelmach.natty.Parser;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;

@@ -1,10 +1,10 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.config.OpenSearchConfiguration;
-import com.decathlon.tzatziki.parallel.SharedResource;
+import com.decathlon.tzatziki.lanes.SharedResource;
 import com.decathlon.tzatziki.utils.Comparison;
 import com.decathlon.tzatziki.utils.Guard;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.utils.Mapper;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;

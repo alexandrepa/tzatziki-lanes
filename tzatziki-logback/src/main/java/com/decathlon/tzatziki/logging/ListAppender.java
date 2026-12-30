@@ -3,7 +3,7 @@ package com.decathlon.tzatziki.logging;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.OutputStreamAppender;
 import ch.qos.logback.core.encoder.Encoder;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 
 import java.util.ArrayList;
 import java.util.Collections;

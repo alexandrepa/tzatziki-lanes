@@ -1,6 +1,6 @@
 package com.decathlon.tzatziki.kafka;
 
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.common.PartitionInfo;

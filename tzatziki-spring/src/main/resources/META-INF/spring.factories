@@ -1,2 +1,0 @@
-org.springframework.test.context.ContextCustomizerFactory=com.decathlon.tzatziki.spring.parallel.LaneContextCustomizerFactory
-org.springframework.test.context.TestExecutionListener=com.decathlon.tzatziki.spring.parallel.LaneTestExecutionListener

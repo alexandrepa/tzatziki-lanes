@@ -1,6 +1,6 @@
 package com.decathlon.tzatziki.steps;
 
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.en.When;
 import jakarta.annotation.PreDestroy;

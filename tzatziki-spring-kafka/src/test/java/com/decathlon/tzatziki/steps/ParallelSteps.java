@@ -1,8 +1,8 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.kafka.CountService;
-import com.decathlon.tzatziki.kafka.LaneBrokers;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneBrokers;
+import com.decathlon.tzatziki.lanes.Lane;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;

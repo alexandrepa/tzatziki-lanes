@@ -1,5 +1,8 @@
 package com.decathlon.tzatziki.steps;
 
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
+import com.decathlon.tzatziki.lanes.LaneServers;
 import com.decathlon.tzatziki.configuration.HttpConfigurationProperties;
 import com.decathlon.tzatziki.jetty.JettyRequestLimitHttpServerFactory;
 import com.decathlon.tzatziki.utils.*;
@@ -97,7 +100,7 @@ public class HttpSteps {
                 laneServer.start();
                 LANE_SERVERS.add(laneServer);
             }
-            LaneProxySelector.install();
+            LaneServers.route(localPort, () -> wireMockServer().port());
         }
     }
 

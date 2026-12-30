@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.kafka.KafkaConfigurationProperties;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.utils.Mapper;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Then;

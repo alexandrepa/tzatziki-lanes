@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.config.OpenSearchConfiguration;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 

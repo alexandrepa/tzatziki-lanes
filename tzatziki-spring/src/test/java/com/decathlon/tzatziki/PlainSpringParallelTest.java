@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki;
 
 import com.decathlon.tzatziki.app.ParallelConfiguration.Visitor;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;

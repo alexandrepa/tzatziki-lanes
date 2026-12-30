@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.config.McpClientConfiguration;
-import com.decathlon.tzatziki.parallel.SharedResource;
+import com.decathlon.tzatziki.lanes.SharedResource;
 import com.decathlon.tzatziki.utils.*;
 import io.cucumber.java.AfterAll;
 import io.cucumber.java.en.Then;

@@ -3,7 +3,7 @@ package com.decathlon.tzatziki.steps;
 import com.decathlon.tzatziki.app.TenantsService;
 import com.decathlon.tzatziki.utils.Asserts;
 import com.decathlon.tzatziki.utils.HttpUtils;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import com.zaxxer.hikari.HikariDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.AfterAll;

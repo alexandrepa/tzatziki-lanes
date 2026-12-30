@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.steps;
 
-import com.decathlon.tzatziki.kafka.LaneBrokers;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneBrokers;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.kafka.KafkaInterceptor;
 import com.decathlon.tzatziki.kafka.SpringKafkaBackend;
 import com.decathlon.tzatziki.utils.Guard;

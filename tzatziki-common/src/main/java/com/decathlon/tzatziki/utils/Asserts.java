@@ -1,5 +1,7 @@
 package com.decathlon.tzatziki.utils;
 
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -343,11 +345,11 @@ public class Asserts {
     }
 
     public static void awaitUntilAsserted(ThrowingRunnable runnable, Duration timeOut) {
-        await().pollDelay(Duration.ZERO).pollInterval(defaultPollInterval).atMost(timeOut).untilAsserted(Lane.wrapThrowing(runnable));
+        await().pollDelay(Duration.ZERO).pollInterval(defaultPollInterval).atMost(timeOut).untilAsserted(inLane(runnable));
     }
 
     public static void awaitDuring(ThrowingRunnable runnable, Duration timeOut) {
-        await().pollDelay(Duration.ZERO).pollInterval(defaultPollInterval).during(timeOut).atMost(timeOut.plusMillis(500)).untilAsserted(Lane.wrapThrowing(runnable));
+        await().pollDelay(Duration.ZERO).pollInterval(defaultPollInterval).during(timeOut).atMost(timeOut.plusMillis(500)).untilAsserted(inLane(runnable));
     }
 
     public static void awaitUntil(Callable<Boolean> callable) {
@@ -494,5 +496,18 @@ public class Asserts {
         public String toString() {
             return path;
         }
+    }
+
+    // Awaitility executes the assertions in its own thread
+    private static ThrowingRunnable inLane(ThrowingRunnable runnable) {
+        if (!Lane.isParallel()) {
+            return runnable;
+        }
+        int lane = Lane.current();
+        return () -> {
+            try (Lane.Binding ignored = Lane.bind(lane)) {
+                runnable.run();
+            }
+        };
     }
 }

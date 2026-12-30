@@ -1,6 +1,5 @@
 package com.decathlon.tzatziki.steps;
 
-import com.decathlon.tzatziki.parallel.SharedResources;
 import com.decathlon.tzatziki.utils.*;
 import com.github.jknack.handlebars.Handlebars;
 import com.github.jknack.handlebars.Helper;
@@ -194,25 +193,6 @@ public class ObjectSteps {
         }
         return Methods.invokeUnchecked(context, method, args);
     });
-
-    /**
-     * the tag of the scenarios that have to run alone when the others are executed in parallel
-     */
-    public static final String ISOLATED_TAG = "@isolated";
-
-    // the lane has to be acquired before and released after any other hook
-    @Before(order = Integer.MIN_VALUE, name = "Acquire Tzatziki lane")
-    public void acquireLane(Scenario scenario) {
-        Lane.acquire(scenario.getSourceTagNames().contains(ISOLATED_TAG));
-        if (Lane.isParallel() && SharedResources.areUsedBy(scenario)) {
-            Lane.lockSharedResources();
-        }
-    }
-
-    @After(order = Integer.MIN_VALUE, name = "Release Tzatziki lane")
-    public void releaseLane() {
-        Lane.releaseAfterHooks();
-    }
 
     @Before(order = 1, name = "Initialize Tzatziki scenario context")
     public void before(Scenario scenario) {

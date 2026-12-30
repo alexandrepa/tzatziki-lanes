@@ -1,7 +1,7 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.kafka.KafkaConfigurationProperties;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import io.cucumber.java.BeforeAll;
 import org.testcontainers.kafka.KafkaContainer;
 

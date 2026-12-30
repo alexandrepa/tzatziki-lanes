@@ -1,7 +1,9 @@
 package com.decathlon.tzatziki.kafka;
 
-import com.decathlon.tzatziki.utils.Lane;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneConsumerDecorator;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneConsumerFactories;
 import com.decathlon.tzatziki.steps.SpringKafkaSteps;
 import com.decathlon.tzatziki.utils.Fields;
 import lombok.AllArgsConstructor;
@@ -103,49 +105,38 @@ public class KafkaInterceptor {
         if (consumerFactory instanceof ObservedConsumerFactory) {
             return consumerFactory;
         }
-        LaneConsumers lanes = Lane.isParallel() ? new LaneConsumers(consumerFactory) : null;
+        if (Lane.isParallel()) {
+            // see OffsetsOfTheScenario
+            return LaneConsumerFactories.proxyOf(consumerFactory);
+        }
         ProxyFactory proxyFactory = new ProxyFactory(consumerFactory);
         proxyFactory.setProxyTargetClass(!Modifier.isFinal(consumerFactory.getClass().getModifiers()));
         proxyFactory.addInterface(ObservedConsumerFactory.class);
-        proxyFactory.addAdvice((MethodInterceptor) invocation -> {
-            if (!"createConsumer".equals(invocation.getMethod().getName())) {
-                return invocation.proceed();
-            }
-            int lane = lanes == null ? Lane.NONE : lanes.laneOf(invocation.getArguments());
-            boolean ofListener = lanes != null && LaneConsumers.isCalledByListenerContainer();
-            try (Lane.Binding ignored = Lane.bind(lane)) {
-                InvocationHandler handler = consumerHandler((Consumer<?, ?>) invocation.proceed());
-                return Proxy.newProxyInstance(LaneSeeks.class.getClassLoader(),
-                        lane == Lane.NONE ? new Class[]{Consumer.class} : new Class[]{Consumer.class, LaneSeeks.LaneConsumer.class},
-                        lane == Lane.NONE ? handler : inLane(lane, ofListener, handler));
-            }
-        });
+        proxyFactory.addAdvice((MethodInterceptor) invocation -> "createConsumer".equals(invocation.getMethod().getName())
+                ? observed((Consumer<?, ?>) invocation.proceed())
+                : invocation.proceed());
         return (ConsumerFactory<?, ?>) proxyFactory.getProxy(consumerFactory.getClass().getClassLoader());
+    }
+
+    private static Consumer<?, ?> observed(Consumer<?, ?> consumer) {
+        return (Consumer<?, ?>) Proxy.newProxyInstance(KafkaInterceptor.class.getClassLoader(), new Class[]{Consumer.class}, consumerHandler(consumer));
+    }
+
+    /**
+     * When the scenarios run in parallel, all the consumers are created by {@link LaneConsumerFactories}.
+     */
+    public static class OffsetsOfTheScenario implements LaneConsumerDecorator {
+
+        @Override
+        public Consumer<?, ?> decorate(Consumer<?, ?> consumer) {
+            return observed(consumer);
+        }
     }
 
     /**
      * Marks the factories that are already proxied.
      */
     public interface ObservedConsumerFactory {
-    }
-
-    private static InvocationHandler inLane(int lane, boolean ofListener, InvocationHandler handler) {
-        return (proxy, method, args) -> {
-            if ("tzatzikiLane".equals(method.getName())) {
-                return lane;
-            }
-            if ("poll".equals(method.getName())) {
-                // not restored afterwards, since the same thread is going to execute the listener
-                Lane.bind(lane);
-                if (ofListener) {
-                    LaneListeners.consumingInThisThread();
-                }
-                return handler.invoke(proxy, method, args);
-            }
-            try (Lane.Binding ignored = Lane.bind(lane)) {
-                return handler.invoke(proxy, method, args);
-            }
-        };
     }
 
     private static InvocationHandler consumerHandler(Consumer<?, ?> consumer) {

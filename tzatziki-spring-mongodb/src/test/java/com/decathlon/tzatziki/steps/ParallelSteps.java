@@ -1,8 +1,8 @@
 package com.decathlon.tzatziki.steps;
 
 import com.decathlon.tzatziki.app.user.User;
-import com.decathlon.tzatziki.spring.mongodb.parallel.LaneMongoBeanPostProcessor;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.spring.mongodb.LaneMongoBeanPostProcessor;
+import com.decathlon.tzatziki.lanes.Lane;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoDatabase;
 import io.cucumber.java.After;

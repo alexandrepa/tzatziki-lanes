@@ -1,5 +1,6 @@
 package com.decathlon.tzatziki.steps;
 
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.utils.*;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;

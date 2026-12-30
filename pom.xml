@@ -7,6 +7,8 @@
     <packaging>pom</packaging>
     <version>1.0.0-SNAPSHOT</version>
     <modules>
+        <module>tzatziki-lanes</module>
+        <module>tzatziki-lanes/spring</module>
         <module>tzatziki-mapper</module>
         <module>tzatziki-jackson</module>
         <module>tzatziki-jackson3</module>

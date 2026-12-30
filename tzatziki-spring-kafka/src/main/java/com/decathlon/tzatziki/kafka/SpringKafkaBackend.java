@@ -1,7 +1,9 @@
 package com.decathlon.tzatziki.kafka;
 
-import com.decathlon.tzatziki.utils.Lane;
-import com.decathlon.tzatziki.utils.LaneLocal;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneBrokers;
+import com.decathlon.tzatziki.lanes.spring.kafka.LaneConsumers;
+import com.decathlon.tzatziki.lanes.Lane;
+import com.decathlon.tzatziki.lanes.LaneLocal;
 import com.decathlon.tzatziki.utils.Methods;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.avro.generic.GenericRecord;

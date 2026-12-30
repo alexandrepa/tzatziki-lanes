@@ -7,7 +7,7 @@ import com.decathlon.tzatziki.logging.ListAppender;
 import com.decathlon.tzatziki.logging.Logging;
 import com.decathlon.tzatziki.utils.Comparison;
 import com.decathlon.tzatziki.utils.Guard;
-import com.decathlon.tzatziki.utils.Lane;
+import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.utils.Mapper;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
