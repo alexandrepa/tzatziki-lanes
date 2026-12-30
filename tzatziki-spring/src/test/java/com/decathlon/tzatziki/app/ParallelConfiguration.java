@@ -62,6 +62,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -473,7 +474,15 @@ public class ParallelConfiguration {
 
         // like what an application started by a scenario would do
         @PutMapping("/parallel/listeners/{type}/{greeting}")
-        public void listen(@PathVariable String type, @PathVariable String greeting, @RequestBody String name) throws InterruptedException {
+        public Mono<Void> listen(@PathVariable String type, @PathVariable String greeting, @RequestBody String name) {
+            // it blocks: with WebFlux, it would hold back the requests of the other scenarios
+            return Mono.<Void>fromCallable(() -> {
+                startAListener(type, greeting, name);
+                return null;
+            }).subscribeOn(Schedulers.boundedElastic());
+        }
+
+        private void startAListener(String type, String greeting, String name) throws InterruptedException {
             rabbitAdmin.declareQueue(new Queue("late"));
             AbstractMessageListenerContainer container = "direct".equals(type)
                     ? new DirectMessageListenerContainer(rabbitTemplate.getConnectionFactory())
