@@ -222,6 +222,11 @@ scenarios still run one by one. With TestNG, also use `@DataProvider(parallel = 
 It needs JUnit 6.1 and Cucumber 8.1 or later: check that your project, or its BOM, doesn't force older versions. More lanes
 isn't always faster: they share the CPU with the containers of your tests, so start with 4 and measure.
 
+The lanes also share one JVM, so options tuned for small processes slow them down. Give it more memory than for a serial
+execution, and if you use `-XX:TieredStopAtLevel=1`, add `-XX:ReservedCodeCacheSize=256m`: the default is then 48 MB, and once
+it is full the JVM spends its time in full garbage collections. To check it, run `jstat -gccause <pid> 1000` during the tests:
+the `FGC` column should hardly increase.
+
 Only the application of your scenarios, the one annotated with `@CucumberContextConfiguration`, is concerned: the other Spring
 tests of the project run as before.
 
