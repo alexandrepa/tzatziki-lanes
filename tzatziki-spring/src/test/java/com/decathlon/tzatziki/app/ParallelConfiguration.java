@@ -15,6 +15,22 @@ import org.quartz.TriggerBuilder;
 import org.springframework.util.Assert;
 import org.springframework.core.Ordered;
 import org.springframework.aop.support.AopUtils;
+import java.nio.charset.StandardCharsets;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
+import org.springframework.amqp.core.FanoutExchange;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.annotation.EnableRabbit;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.config.DirectRabbitListenerContainerFactory;
+import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -41,6 +57,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
@@ -66,6 +83,7 @@ import java.util.concurrent.ForkJoinPool;
  */
 @Configuration
 @EnableScheduling
+@EnableRabbit
 @ConditionalOnProperty("tzatziki.parallel.lanes")
 public class ParallelConfiguration {
 
@@ -86,7 +104,7 @@ public class ParallelConfiguration {
     }
 
     @Bean
-    public LettuceConnectionFactory redisConnectionFactory(GenericContainer<?> valkey) {
+    public LettuceConnectionFactory redisConnectionFactory(@Qualifier("valkey") GenericContainer<?> valkey) {
         return new LettuceConnectionFactory(valkey.getHost(), valkey.getFirstMappedPort());
     }
 
@@ -97,7 +115,7 @@ public class ParallelConfiguration {
 
     // like what a library would do: its connection factory is not a bean
     @Bean
-    public UnmanagedRedis unmanagedRedis(GenericContainer<?> valkey) {
+    public UnmanagedRedis unmanagedRedis(@Qualifier("valkey") GenericContainer<?> valkey) {
         LettuceConnectionFactory connectionFactory = new LettuceConnectionFactory(valkey.getHost(), valkey.getFirstMappedPort());
         connectionFactory.afterPropertiesSet();
         connectionFactory.start();
@@ -105,6 +123,87 @@ public class ParallelConfiguration {
     }
 
     public record UnmanagedRedis(StringRedisTemplate template) {
+    }
+
+    @Bean(initMethod = "start")
+    public GenericContainer<?> rabbit() {
+        return new GenericContainer<>("rabbitmq:4-alpine").withExposedPorts(5672).waitingFor(Wait.forLogMessage(".*Server startup complete.*", 1));
+    }
+
+    @Bean
+    public CachingConnectionFactory rabbitConnectionFactory(@Qualifier("rabbit") GenericContainer<?> rabbit) {
+        return new CachingConnectionFactory(rabbit.getHost(), rabbit.getFirstMappedPort());
+    }
+
+    @Bean
+    public RabbitAdmin rabbitAdmin(CachingConnectionFactory rabbitConnectionFactory) {
+        return new RabbitAdmin(rabbitConnectionFactory);
+    }
+
+    @Bean
+    public RabbitTemplate rabbitTemplate(CachingConnectionFactory rabbitConnectionFactory) {
+        return new RabbitTemplate(rabbitConnectionFactory);
+    }
+
+    @Bean
+    public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(CachingConnectionFactory rabbitConnectionFactory) {
+        SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+        factory.setConnectionFactory(rabbitConnectionFactory);
+        factory.setDefaultRequeueRejected(false);
+        return factory;
+    }
+
+    @Bean
+    public DirectRabbitListenerContainerFactory directRabbitListenerContainerFactory(CachingConnectionFactory rabbitConnectionFactory) {
+        DirectRabbitListenerContainerFactory factory = new DirectRabbitListenerContainerFactory();
+        factory.setConnectionFactory(rabbitConnectionFactory);
+        return factory;
+    }
+
+    @Bean
+    public Declarables visitorQueues() {
+        TopicExchange visitors = new TopicExchange("visitors");
+        Queue simple = new Queue("visitors.simple");
+        Queue direct = new Queue("visitors.direct");
+        Queue rejected = QueueBuilder.durable("visitors.rejected").deadLetterExchange("visitors.dead").build();
+        Queue dead = new Queue("visitors.dead");
+        FanoutExchange deadLetters = new FanoutExchange("visitors.dead");
+        return new Declarables(visitors, deadLetters, simple, direct, rejected, dead,
+                BindingBuilder.bind(simple).to(visitors).with("simple"),
+                BindingBuilder.bind(direct).to(visitors).with("direct"),
+                BindingBuilder.bind(rejected).to(visitors).with("rejected"),
+                BindingBuilder.bind(dead).to(deadLetters));
+    }
+
+    @Bean
+    public VisitorListener visitorListener(Visitor visitor) {
+        return new VisitorListener(visitor);
+    }
+
+    @RequiredArgsConstructor
+    public static class VisitorListener {
+        private final Visitor visitor;
+
+        @RabbitListener(queues = {"visitors.simple", "visitors.dead"})
+        public void simple(Message message) {
+            receive(message);
+        }
+
+        @RabbitListener(queues = "visitors.direct", containerFactory = "directRabbitListenerContainerFactory")
+        public void direct(Message message) {
+            receive(message);
+        }
+
+        @RabbitListener(queues = "visitors.rejected", concurrency = "1-2")
+        public void reject(Message message) {
+            throw new AmqpRejectAndDontRequeueException("to the dead letters");
+        }
+
+        private void receive(Message message) {
+            String exchange = message.getMessageProperties().getReceivedExchange();
+            Assert.isTrue(List.of("", "visitors", "visitors.dead").contains(exchange), () -> "the application should not see the lane in " + exchange);
+            visitor.setName(new String(message.getBody(), StandardCharsets.UTF_8));
+        }
     }
 
     // a class of the JDK
@@ -303,6 +402,8 @@ public class ParallelConfiguration {
         @Autowired
         private UnmanagedRedis unmanagedRedis;
         @Autowired
+        private RabbitTemplate rabbitTemplate;
+        @Autowired
         private Visitor visitor;
         @Autowired
         private NameReader nameReader;
@@ -358,6 +459,15 @@ public class ParallelConfiguration {
                 visits.push(name);
             } else {
                 visitor.setName(name);
+            }
+        }
+
+        @PutMapping("/parallel/messages/{routingKey}")
+        public void send(@PathVariable String routingKey, @RequestBody String name) {
+            if ("queue".equals(routingKey)) {
+                rabbitTemplate.convertAndSend("visitors.simple", name);
+            } else {
+                rabbitTemplate.convertAndSend("visitors", routingKey, name);
             }
         }
 

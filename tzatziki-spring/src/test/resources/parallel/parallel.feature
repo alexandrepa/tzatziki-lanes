@@ -96,6 +96,33 @@ Feature: scenarios mocking the same url at the same time
       | fork-join | Luke |
       | fork-join | Leia |
 
+  Scenario Outline: a message sent to RabbitMQ is only received by the listeners of the scenario (<routing key>, <name>)
+    When we put on "/parallel/messages/<routing key>":
+      """
+      <name>
+      """
+    Then within 10000ms calling "/parallel/state/bean" returns "<name>"
+    And during 200ms calling "/parallel/state/bean" returns "<name>"
+
+    Examples:
+      | routing key | name |
+      | simple | Darth |
+      | simple | Luke |
+      | simple | Leia |
+      | simple | Han |
+      | direct | Darth |
+      | direct | Luke |
+      | direct | Leia |
+      | direct | Han |
+      | rejected | Darth |
+      | rejected | Luke |
+      | rejected | Leia |
+      | rejected | Han |
+      | queue | Darth |
+      | queue | Luke |
+      | queue | Leia |
+      | queue | Han |
+
   Scenario Outline: the state kept in <store> is the one of the scenario (<name>)
     When we put on "/parallel/state/<store>":
       """
