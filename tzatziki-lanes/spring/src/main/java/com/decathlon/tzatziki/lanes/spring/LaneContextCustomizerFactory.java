@@ -4,6 +4,7 @@ import com.decathlon.tzatziki.lanes.Lane;
 import com.decathlon.tzatziki.lanes.LaneProxySelector;
 import io.cucumber.spring.CucumberContextConfiguration;
 import lombok.extern.slf4j.Slf4j;
+import net.bytebuddy.ByteBuddy;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -17,6 +18,7 @@ import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
+import java.net.URLConnection;
 import java.util.List;
 
 /**
@@ -46,6 +48,7 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
             // before the creation of the beans, since the HttpClient of the JDK reads the default selector when it is built
             LaneProxySelector.install();
             if (ClassUtils.isPresent("net.bytebuddy.agent.ByteBuddyAgent", context.getClassLoader())) {
+                requireSupportedJava();
                 LanePools.install();
                 if (LaneBeanPostProcessor.REDIS) {
                     LaneRedisConnections.install();
@@ -76,6 +79,18 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
                     registry.registerBeanDefinition("tzatzikiLaneWebFilter", new RootBeanDefinition(LaneWebFilter.class));
                 }
                 LaneThreadLocalAccessor.register();
+            }
+        }
+
+        /**
+         * The errors of the agents are ignored by the JVM: the scenarios would fail later, without any lane in their requests.
+         */
+        private static void requireSupportedJava() {
+            try {
+                new ByteBuddy().redefine(URLConnection.class).make();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("tzatziki.parallel.lanes needs a version of net.bytebuddy:byte-buddy and byte-buddy-agent that supports Java %s: upgrade both, or add -Dnet.bytebuddy.experimental=true to the options of the test JVM"
+                        .formatted(Runtime.version().feature()), e);
             }
         }
 

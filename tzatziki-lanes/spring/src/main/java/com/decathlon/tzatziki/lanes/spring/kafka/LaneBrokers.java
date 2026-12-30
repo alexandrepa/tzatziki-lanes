@@ -33,6 +33,7 @@ public final class LaneBrokers {
      */
     public static final String BOOTSTRAP_SERVERS = "tzatziki.parallel.kafka.bootstrap-servers";
 
+    private static final boolean KRAFT = ClassUtils.isPresent("org.springframework.kafka.test.EmbeddedKafkaKraftBroker", LaneBrokers.class.getClassLoader());
     private static final Map<String, List<String>> LANES_BY_ORIGINAL = new HashMap<>();
     private static final Map<String, Consumer<byte[], byte[]>> OFFSET_READERS = new ConcurrentHashMap<>();
     private static Map<String, String> brokerProperties = Map.of();
@@ -92,7 +93,7 @@ public final class LaneBrokers {
         if (!configured.isEmpty()) {
             return configured;
         }
-        if (!ClassUtils.isPresent("org.springframework.kafka.test.EmbeddedKafkaKraftBroker", LaneBrokers.class.getClassLoader())) {
+        if (!ClassUtils.isPresent("org.springframework.kafka.test.EmbeddedKafkaBroker", LaneBrokers.class.getClassLoader())) {
             throw new IllegalStateException("each lane needs its own Kafka broker: add org.springframework.kafka:spring-kafka-test to the test classpath to start them, or give their addresses with "
                     + BOOTSTRAP_SERVERS);
         }
@@ -100,11 +101,7 @@ public final class LaneBrokers {
         List<String> lanes = new ArrayList<>();
         lanes.add(original);
         for (int lane = 2; lane <= Lane.count(); lane++) {
-            EmbeddedKafkaBroker broker = new EmbeddedKafkaKraftBroker(1, 1)
-                    .brokerProperties(brokerProperties)
-                    .brokerListProperty("tzatziki.parallel.kafka.lane-" + lane);
-            broker.afterPropertiesSet();
-            lanes.add(broker.getBrokersAsString());
+            lanes.add(startBroker("tzatziki.parallel.kafka.lane-" + lane));
         }
         // each broker replaces the property when it starts, but the application has to keep using the original one
         if (embeddedBrokers == null) {
@@ -113,6 +110,27 @@ public final class LaneBrokers {
             System.setProperty(EmbeddedKafkaBroker.SPRING_EMBEDDED_KAFKA_BROKERS, embeddedBrokers);
         }
         return lanes;
+    }
+
+    private static String startBroker(String brokerListProperty) {
+        if (KRAFT) {
+            EmbeddedKafkaBroker broker = new EmbeddedKafkaKraftBroker(1, 1)
+                    .brokerProperties(brokerProperties)
+                    .brokerListProperty(brokerListProperty);
+            broker.afterPropertiesSet();
+            return broker.getBrokersAsString();
+        }
+        // Spring Kafka 3.0, of Spring Boot 3.0 and 3.1, only has this one. It was a class, and it is now an interface
+        try {
+            Class<?> type = EmbeddedKafkaBroker.class;
+            Object broker = type.getConstructor(int.class, boolean.class, int.class, String[].class).newInstance(1, true, 1, new String[0]);
+            type.getMethod("brokerProperties", Map.class).invoke(broker, brokerProperties);
+            type.getMethod("brokerListProperty", String.class).invoke(broker, brokerListProperty);
+            type.getMethod("afterPropertiesSet").invoke(broker);
+            return (String) type.getMethod("getBrokersAsString").invoke(broker);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("couldn't start the Kafka broker of a lane", e);
+        }
     }
 
     static String bootstrapServersOf(Map<String, Object> properties) {

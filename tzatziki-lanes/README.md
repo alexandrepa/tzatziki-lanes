@@ -18,7 +18,16 @@ If you already use the steps of Tzatziki, you have nothing to add: `tzatziki-spr
 
 ## Get started with this module
 
-You need JUnit 6.1 and Cucumber 8.1 or later. Check that your project, or its BOM, doesn't force older versions.
+| | Supported versions |
+|---|---|
+| Java | 17 or later |
+| Spring Boot | 3.0 or later |
+| Cucumber | 7.14 or later |
+| JUnit | 5.9 or later, or the one that your version of Cucumber needs: 5.13 for Cucumber 7.34, 6.1 for Cucumber 8 |
+| Byte Buddy | the one of your version of Spring Boot, as long as it supports your version of Java: the one of Spring Boot 3.0 stops at Java 20 |
+
+The versions stay the ones of your project. The combinations are tested with
+[this project](spring/src/it/compatibility/pom.xml), which also lets you try yours.
 
 ```xml
 <dependency>

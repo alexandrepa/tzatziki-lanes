@@ -2,19 +2,17 @@ package com.decathlon.tzatziki.lanes.standalone;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration;
-import org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
 
-@SpringBootApplication(exclude = {MongoAutoConfiguration.class, DataMongoAutoConfiguration.class})
+@SpringBootApplication
 public class StandaloneApplication {
 
     public static void main(String[] args) {
@@ -25,7 +23,7 @@ public class StandaloneApplication {
     static class Users {
 
         private final JdbcTemplate database;
-        private final RestClient greetings = RestClient.create("http://localhost:" + StandaloneMocks.PORT);
+        private final RestTemplate greetings = new RestTemplate();
         // a state shared by all the requests, listed in tzatziki.parallel.beans
         private String latest;
 
@@ -52,7 +50,7 @@ public class StandaloneApplication {
 
         @GetMapping("/greeting")
         String greeting() {
-            return greetings.get().uri("/greeting").retrieve().body(String.class);
+            return greetings.getForObject("http://localhost:" + StandaloneMocks.PORT + "/greeting", String.class);
         }
 
         @KafkaListener(topics = "users", groupId = "users")

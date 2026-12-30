@@ -6,6 +6,7 @@ import io.cucumber.core.backend.Container;
 import io.cucumber.core.backend.Glue;
 import io.cucumber.core.backend.HookDefinition;
 import io.cucumber.core.backend.Lookup;
+import io.cucumber.core.backend.Snippet;
 import io.cucumber.core.backend.TestCaseState;
 
 import java.net.URI;
@@ -27,7 +28,7 @@ public class LaneBackendProvider implements BackendProviderService {
 
     private record LaneBackend(Supplier<ClassLoader> classLoader) implements Backend {
 
-        // the other method, that calls this one, doesn't exist in Cucumber 7, which can still run the scenarios serially
+        // the other method, that calls this one, doesn't exist in Cucumber 7
         @Override
         @SuppressWarnings({"deprecation", "RedundantSuppression"})
         public void loadGlue(Glue glue, List<URI> gluePaths) {
@@ -45,6 +46,23 @@ public class LaneBackendProvider implements BackendProviderService {
                 listeners.forEach(LaneListener::scenarioStarting);
             }));
             glue.addAfterHook(new LaneHook("Release Tzatziki lane", scenario -> Lane.releaseAfterHooks()));
+        }
+
+        // abstract in Cucumber 7
+
+        @Override
+        public void buildWorld() {
+            // the lane is acquired by a hook, which knows the scenario
+        }
+
+        @Override
+        public void disposeWorld() {
+            // see buildWorld
+        }
+
+        @Override
+        public Snippet getSnippet() {
+            return null;
         }
     }
 

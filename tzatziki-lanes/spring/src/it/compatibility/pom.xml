@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Runs the scenarios of src/test/java/com/decathlon/tzatziki/lanes/standalone as a project that uses older versions than the
+  ones of Tzatziki. After "mvn install" on tzatziki-lanes and tzatziki-lanes/spring:
+
+  mvn -f tzatziki-lanes/spring/src/it/compatibility test -Dspring-boot.version=3.0.13 -Dcucumber.version=7.14.1 -Djunit-bom.version=5.9.3
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.decathlon.tzatziki.it</groupId>
+    <artifactId>lanes-compatibility</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+
+    <properties>
+        <spring-boot.version>3.5.16</spring-boot.version>
+        <cucumber.version>7.34.9</cucumber.version>
+        <junit-bom.version>5.14.4</junit-bom.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
+        <tzatziki.version>1.0.0-SNAPSHOT</tzatziki.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.parameters>true</maven.compiler.parameters>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <tests>${project.basedir}/../../test</tests>
+        <!-- each combination has its own classes and reports -->
+        <combination>boot-${spring-boot.version}-cucumber-${cucumber.version}-junit-${junit-bom.version}</combination>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit-bom.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.cucumber</groupId>
+                <artifactId>cucumber-bom</artifactId>
+                <version>${cucumber.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.decathlon.tzatziki</groupId>
+            <artifactId>tzatziki-lanes-spring</artifactId>
+            <version>${tzatziki.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka-test</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-java</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-spring</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-junit-platform-engine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-suite</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <directory>${project.basedir}/../../../target/compatibility/${combination}</directory>
+        <testSourceDirectory>${tests}/java</testSourceDirectory>
+        <testResources>
+            <testResource>
+                <directory>${tests}/resources</directory>
+            </testResource>
+        </testResources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.0</version>
+                <configuration>
+                    <testIncludes>
+                        <testInclude>com/decathlon/tzatziki/lanes/standalone/**</testInclude>
+                    </testIncludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+                <configuration>
+                    <!-- Testcontainers 1 asks for a version of the API that the recent Docker servers have removed -->
+                    <argLine>-Dapi.version=1.44</argLine>
+                    <systemPropertyVariables>
+                        <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>
+                        <tzatziki.parallel.beans>standaloneApplication.Users</tzatziki.parallel.beans>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <!-- the support of Kafka is a separate module since Spring Boot 4 -->
+            <id>spring-boot-4</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-kafka</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+</project>

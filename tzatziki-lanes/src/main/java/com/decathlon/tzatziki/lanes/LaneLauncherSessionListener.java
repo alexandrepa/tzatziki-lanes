@@ -24,8 +24,7 @@ public class LaneLauncherSessionListener implements LauncherSessionListener {
         if (!Lane.isParallel()) {
             return;
         }
-        require("org.junit.platform.engine.support.hierarchical.ParallelHierarchicalTestExecutorServiceFactory", "JUnit 6.1");
-        require("io.cucumber.core.plugin.JsonInstance", "Cucumber 8.1");
+        requireJUnitOfCucumber();
         Properties configured = configurationFile();
         if ("false".equalsIgnoreCase(Lane.configuration(PARALLEL_EXECUTION_ENABLED_PROPERTY_NAME, "true").trim())) {
             log.warn("the scenarios will run one by one despite {}={}, because your project sets {}=false: remove it to run them in parallel",
@@ -43,13 +42,21 @@ public class LaneLauncherSessionListener implements LauncherSessionListener {
         ).forEach((property, value) -> setDefault(property, value, configured));
     }
 
-    // a project often forces older versions than the ones of Tzatziki, through the BOM of Spring Boot for instance
-    static void require(String className, String version) {
+    // a project often forces an older version of JUnit, through the BOM of Spring Boot for instance
+    private static void requireJUnitOfCucumber() {
+        if (isPresent("io.cucumber.core.backend.discovery.GlueDiscoveryRequest")
+                && !isPresent("org.junit.platform.engine.support.hierarchical.ParallelHierarchicalTestExecutorServiceFactory")) {
+            throw new IllegalStateException("Cucumber 8 needs JUnit 6.1 or later to run the scenarios in parallel, but your project uses an older version: upgrade it, use Cucumber 7, or remove the property %s"
+                    .formatted(Lane.LANES_PROPERTY));
+        }
+    }
+
+    private static boolean isPresent(String className) {
         try {
             Class.forName(className, false, LaneLauncherSessionListener.class.getClassLoader());
+            return true;
         } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("tzatziki.parallel.lanes needs %s or later, but your project uses an older version: upgrade it, or remove the property to run the scenarios one by one"
-                    .formatted(version), e);
+            return false;
         }
     }
 

@@ -30,6 +30,26 @@ Feature: the lanes in a project that has none of the steps of Tzatziki
       | mike  |
       | nancy |
 
+  Scenario Outline: a thread of the scenario never executes another one while it is waiting: <n>
+    When the step uses a parallel stream
+    And the user u<n> is created
+    Then the only user is u<n>
+
+    Examples:
+      | n  |
+      | 1  |
+      | 2  |
+      | 3  |
+      | 4  |
+      | 5  |
+      | 6  |
+      | 7  |
+      | 8  |
+      | 9  |
+      | 10 |
+      | 11 |
+      | 12 |
+
   @isolated
   Scenario: a scenario can still run alone
     Then this scenario is alone

@@ -221,8 +221,9 @@ Set it to `1`, or remove it, to go back to a serial execution. Nothing else is n
 Cucumber is configured for you, unless your project sets `cucumber.execution.parallel.enabled=false`: remove it, otherwise the
 scenarios still run one by one. With TestNG, also use `@DataProvider(parallel = true)`.
 
-It needs JUnit 6.1 and Cucumber 8.1 or later: check that your project, or its BOM, doesn't force older versions. More lanes
-isn't always faster: they share the CPU with the containers of your tests, so start with 4 and measure.
+With the steps of Tzatziki, it needs JUnit 6.1 and Cucumber 8.1 or later: check that your project, or its BOM, doesn't force
+older versions. A project with its own steps can keep [older ones](../tzatziki-lanes/README.md#get-started-with-this-module).
+More lanes isn't always faster: they share the CPU with the containers of your tests, so start with 4 and measure.
 
 The lanes also share one JVM, so options tuned for small processes slow them down. Give it more memory than for a serial
 execution, and if you use `-XX:TieredStopAtLevel=1`, add `-XX:ReservedCodeCacheSize=256m`: the default is then 48 MB, and once
