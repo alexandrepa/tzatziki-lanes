@@ -46,7 +46,10 @@ public final class LaneRabbit {
     private static final String ALTERNATE_EXCHANGE = "alternate-exchange";
     private static final String LISTENER_PACKAGE = "org.springframework.amqp.rabbit.listener.";
 
-    private static final Map<Object, Boolean> SPLIT = Collections.synchronizedMap(new WeakHashMap<>());
+    /**
+     * the lane of the listeners started by a scenario, or {@link Lane#NONE} for the ones of the application, which are in all of them
+     */
+    private static final Map<Object, Integer> LANE_OF_LISTENERS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, Integer> LANE_OF_CONSUMERS = Collections.synchronizedMap(new WeakHashMap<>());
     /**
      * the number of consumers already created by the current thread, that is starting a listener
@@ -174,12 +177,24 @@ public final class LaneRabbit {
     }
 
     /**
+     * @return whether the consumers of this listener have to be multiplied by the number of lanes
+     */
+    private static boolean isStartedByTheApplication(AbstractMessageListenerContainer container) {
+        return LANE_OF_LISTENERS.putIfAbsent(container, Lane.isBound() ? Lane.current() : Lane.NONE) == null && !Lane.isBound();
+    }
+
+    private static int laneOfListener(AbstractMessageListenerContainer container, int consumer) {
+        int lane = LANE_OF_LISTENERS.getOrDefault(container, Lane.NONE);
+        return lane == Lane.NONE ? consumer % Lane.count() + 1 : lane;
+    }
+
+    /**
      * Each lane has as many consumers as the listener would have. They are not added on demand, since the container doesn't
      * know which lane would need them.
      */
     public static void startConsumers(AbstractMessageListenerContainer container) {
         CREATED.set(0);
-        if (SPLIT.put(container, true) == null) {
+        if (isStartedByTheApplication(container)) {
             Integer maximum = (Integer) ReflectionTestUtils.getField(container, "maxConcurrentConsumers");
             int consumers = maximum != null ? maximum : (int) ReflectionTestUtils.getField(container, "concurrentConsumers");
             // not with the setters, that refuse several consumers if they are exclusive
@@ -192,11 +207,11 @@ public final class LaneRabbit {
         CREATED.remove();
     }
 
-    public static void consumerCreated(Object consumer) {
+    public static void consumerCreated(AbstractMessageListenerContainer container, Object consumer) {
         Integer created = CREATED.get();
         if (created != null) {
             CREATED.set(created + 1);
-            LANE_OF_CONSUMERS.put(consumer, created % Lane.count() + 1);
+            LANE_OF_CONSUMERS.put(consumer, laneOfListener(container, created));
         } else if (Lane.isBound()) {
             // it replaces the one of this thread
             LANE_OF_CONSUMERS.put(consumer, Lane.current());
@@ -209,13 +224,13 @@ public final class LaneRabbit {
     }
 
     public static void startDirect(AbstractMessageListenerContainer container) {
-        if (!isReplyTo(container) && SPLIT.put(container, true) == null) {
+        if (!isReplyTo(container) && isStartedByTheApplication(container)) {
             ReflectionTestUtils.setField(container, "consumersPerQueue", (int) ReflectionTestUtils.getField(container, "consumersPerQueue") * Lane.count());
         }
     }
 
     public static Lane.Binding consumeDirect(AbstractMessageListenerContainer container, int index) {
-        return isReplyTo(container) ? null : Lane.bind(index % Lane.count() + 1);
+        return isReplyTo(container) ? null : Lane.bind(laneOfListener(container, index));
     }
 
     /**
@@ -315,8 +330,8 @@ public final class LaneRabbit {
 
     static class CreateConsumerAdvice {
         @Advice.OnMethodExit
-        static void exit(@Advice.Return Object consumer) {
-            LaneRabbit.consumerCreated(consumer);
+        static void exit(@Advice.This AbstractMessageListenerContainer container, @Advice.Return Object consumer) {
+            LaneRabbit.consumerCreated(container, consumer);
         }
     }
 

@@ -31,6 +31,9 @@ import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFacto
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer;
+import org.springframework.amqp.rabbit.listener.DirectMessageListenerContainer;
+import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -74,9 +77,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Stack;
 import java.util.concurrent.CompletableFuture;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The parts of the application only needed by SpringParallelTest
@@ -404,6 +411,8 @@ public class ParallelConfiguration {
         @Autowired
         private RabbitTemplate rabbitTemplate;
         @Autowired
+        private RabbitAdmin rabbitAdmin;
+        @Autowired
         private Visitor visitor;
         @Autowired
         private NameReader nameReader;
@@ -459,6 +468,34 @@ public class ParallelConfiguration {
                 visits.push(name);
             } else {
                 visitor.setName(name);
+            }
+        }
+
+        // like what an application started by a scenario would do
+        @PutMapping("/parallel/listeners/{type}/{greeting}")
+        public void listen(@PathVariable String type, @PathVariable String greeting, @RequestBody String name) throws InterruptedException {
+            rabbitAdmin.declareQueue(new Queue("late"));
+            AbstractMessageListenerContainer container = "direct".equals(type)
+                    ? new DirectMessageListenerContainer(rabbitTemplate.getConnectionFactory())
+                    : new SimpleMessageListenerContainer(rabbitTemplate.getConnectionFactory());
+            container.setQueueNames("late");
+            // several messages, since a listener of another scenario would only take some of them
+            Set<String> received = ConcurrentHashMap.newKeySet();
+            CountDownLatch remaining = new CountDownLatch(50);
+            container.setMessageListener(message -> {
+                received.add(greeting + " " + new String(message.getBody(), StandardCharsets.UTF_8));
+                remaining.countDown();
+            });
+            container.start();
+            try {
+                for (long i = remaining.getCount(); i > 0; i--) {
+                    rabbitTemplate.convertAndSend("late", name);
+                    Thread.sleep(10);
+                }
+                Assert.isTrue(remaining.await(5, TimeUnit.SECONDS), "messages are missing");
+                visitor.setName(String.join(", ", received));
+            } finally {
+                container.stop();
             }
         }
 

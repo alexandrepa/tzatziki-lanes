@@ -123,6 +123,28 @@ Feature: scenarios mocking the same url at the same time
       | queue | Leia |
       | queue | Han |
 
+  Scenario Outline: a listener of RabbitMQ started by a scenario only receives its messages (<type>, <name>)
+    When we put on "/parallel/listeners/<type>/<greeting>":
+      """
+      <name>
+      """
+    Then calling "/parallel/state/bean" returns "<greeting> <name>"
+
+    Examples:
+      | type | name | greeting |
+      | simple | Darth | Hello |
+      | simple | Luke | Hi |
+      | simple | Leia | Hey |
+      | simple | Han | Bonjour |
+      | simple | Rey | Hola |
+      | simple | Finn | Ciao |
+      | direct | Darth | Hello |
+      | direct | Luke | Hi |
+      | direct | Leia | Hey |
+      | direct | Han | Bonjour |
+      | direct | Rey | Hola |
+      | direct | Finn | Ciao |
+
   Scenario Outline: the state kept in <store> is the one of the scenario (<name>)
     When we put on "/parallel/state/<store>":
       """

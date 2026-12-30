@@ -313,8 +313,9 @@ A bean whose `@Scheduled` methods keep a state in a field, static or not, theref
   `HttpURLConnection`, and need `byte-buddy-agent`, which comes with Mockito. Reactor Netty is only supported through Spring
 - `new Thread(...)`, `parallelStream()`, the pools with a `PriorityBlockingQueue`
   and `com.sun.net.httpserver.HttpServer` don't carry the lane
-- the `@Scheduled` methods and the listeners of a Spring context that your steps create themselves don't carry the lane:
-  decorate their executors with `Lane::wrap`
+- the `@Scheduled` methods and the listeners of a Spring context that your steps create themselves don't carry the lane, except
+  the ones of RabbitMQ: decorate their executors with `Lane::wrap`. Such a context also uses the database of its own
+  configuration: give it the url of the lane, that you get with `dataSource.getConnection().getMetaData().getURL()`
 - the default log level of the scenarios (`ERROR`) also applies to the appenders of your own steps: raise it with
   `LoggerSteps.setDefaultLevel(...)` if you read them
 - before starting, a scenario waits up to 5 seconds for the asynchronous tasks (`@Async`, or submitted to an executor bean) left
