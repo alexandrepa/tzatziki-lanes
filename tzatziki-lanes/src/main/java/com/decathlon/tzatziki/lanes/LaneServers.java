@@ -14,7 +14,7 @@ import java.util.function.IntSupplier;
  * The mock servers that exist once per {@link Lane}. The application only knows the port with which it has been configured, and
  * each scenario has its own mocks behind it:
  * <pre>{@code
- * static final LaneLocal<WireMockServer> MOCKS = new LaneLocal<>(() -> started(new WireMockServer(options().dynamicPort())));
+ * static final LaneLocal<WireMockServer> MOCKS = new LaneLocal<>(() -> started(new WireMockServer(LaneServers.listeningPort(9800))));
  *
  * static {
  *     LaneServers.route(9800, () -> MOCKS.get().port());
@@ -39,6 +39,15 @@ public final class LaneServers {
         if (Lane.isParallel()) {
             LaneProxySelector.install();
         }
+    }
+
+    /**
+     * @param port the one configured in the application
+     * @return the port on which the server has to listen: any free one when there is a server per lane, otherwise the one of the
+     * application, that calls it directly
+     */
+    public static int listeningPort(int port) {
+        return Lane.isParallel() ? 0 : port;
     }
 
     /**

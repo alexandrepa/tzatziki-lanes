@@ -194,6 +194,8 @@ static {
 Scenarios can run in parallel on the same Spring application. Each one runs in a *lane*, which has its own mocks, time,
 logs, caches, database and Kafka broker, so two scenarios can mock the same url or use the same ids without seeing each other.
 
+If your project has its own steps and doesn't need the ones of Tzatziki, import [only the lanes](../tzatziki-lanes/README.md).
+
 It is disabled by default. To enable it for the whole project, set the number of lanes in
 `src/test/resources/junit-platform.properties`:
 
@@ -293,7 +295,7 @@ executor.submit(Lane.wrap(() -> doSomething()));
 
 The header is also added when your steps call the application, on `localhost`, with their own client: Apache HttpClient 4 and 5
 (hence RestAssured), the JDK client, `HttpURLConnection` (hence, with one of the previous ones, the `RestTemplate`, the
-`TestRestTemplate` and the `RestClient`), and the `WebClient` or `WebTestClient` with Reactor Netty. With any other client, such as
+`TestRestTemplate` and the `RestClient`), and the `RestClient`, `WebClient` or `WebTestClient` with Reactor Netty. With any other client, such as
 OkHttp, add it yourself: `request.header(Lane.HEADER, String.valueOf(Lane.current()))`.
 
 A thread without a lane that calls a mocked url or the database gets an error, rather than the data of another scenario. It

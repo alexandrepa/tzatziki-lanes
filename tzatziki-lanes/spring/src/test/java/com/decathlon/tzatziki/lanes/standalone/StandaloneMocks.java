@@ -31,7 +31,7 @@ final class StandaloneMocks {
 
     private StandaloneMocks() {
         try {
-            server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), LaneServers.listeningPort(PORT)), 0);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

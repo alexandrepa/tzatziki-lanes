@@ -272,6 +272,8 @@ This repository contains several libraries, each one having its own tutorial and
 - [tzatziki-db](https://github.com/Decathlon/tzatziki/tree/main/tzatziki-db) : pure SQL/JDBC database steps (table insert,
   assert, count, truncate, triggers) without JPA or Spring.
 - [tzatziki-jpa](https://github.com/Decathlon/tzatziki/tree/main/tzatziki-jpa) : pure JPA entity steps without Spring.
+- [tzatziki-lanes](https://github.com/Decathlon/tzatziki/tree/main/tzatziki-lanes) : runs the scenarios of any Cucumber
+  project in parallel on the same application, without the steps of Tzatziki.
 - [tzatziki-spring](https://github.com/Decathlon/tzatziki/tree/main/tzatziki-spring) : base library to start a spring
   service
 - [tzatziki-spring-jpa](https://github.com/Decathlon/tzatziki/tree/main/tzatziki-spring-jpa) : support for spring jpa to

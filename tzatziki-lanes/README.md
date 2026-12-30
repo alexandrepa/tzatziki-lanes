@@ -1,0 +1,92 @@
+Tzatziki Lanes Library
+======
+
+## Description
+
+This module runs the scenarios of any Cucumber project in parallel on the same application, even if the project uses none of
+the steps of Tzatziki. Each scenario runs in a *lane*, which has its own copy of what the application shares.
+
+It is experimental, and disabled until you choose a number of lanes.
+
+There are two dependencies, and you only need one of them:
+
+- `tzatziki-lanes-spring`, for a Spring application. It isolates the beans, threads, HTTP calls, SQL and Mongo databases, Kafka,
+  Redis and RabbitMQ
+- `tzatziki-lanes`, without Spring. It gives a lane to each scenario, and your project isolates the rest
+
+If you already use the steps of Tzatziki, you have nothing to add: `tzatziki-spring` brings them.
+
+## Get started with this module
+
+You need JUnit 6.1 and Cucumber 8.1 or later. Check that your project, or its BOM, doesn't force older versions.
+
+```xml
+<dependency>
+    <groupId>com.decathlon.tzatziki</groupId>
+    <artifactId>tzatziki-lanes-spring</artifactId>
+    <version>${tzatziki.version}</version>
+    <scope>test</scope>
+</dependency>
+```
+
+Then set the number of lanes in `src/test/resources/junit-platform.properties`:
+
+```properties
+tzatziki.parallel.lanes=4
+```
+
+There is nothing to add to your glue. An integration, such as the one of Kafka, is only enabled when your project has the
+corresponding library.
+
+What each lane gets, the beans to list in `tzatziki.parallel.beans`, `@isolated`, `@SharedResource` and the limits are described in
+[tzatziki-spring](../tzatziki-spring/README.md#running-the-scenarios-in-parallel-experimental). The lines about the steps of
+Tzatziki don't concern you.
+
+## What your project has to do
+
+The steps of Tzatziki do the following by themselves. With your own steps:
+
+- **Clean the data before each scenario**, in a `@Before`. The database of the lane is the one of the current thread, so your
+  `JdbcTemplate` or repositories are enough. The next scenario of a lane isn't always the next one of the file, so a scenario
+  can't rely on the data of a previous one
+- **Keep the state of your steps per lane**: replace the static fields by a `LaneLocal`, and list your stateful test beans in
+  `tzatziki.parallel.beans`, or annotate them with `@ScenarioScope`
+- **Have one mock server per lane**, as described below
+- With Kafka, add `spring-kafka-test`, which starts the brokers of the additional lanes, or
+  [provide them](../tzatziki-spring-kafka/README.md#running-the-scenarios-in-parallel-experimental). For a client that you create
+  yourself, use `LaneBrokers.of(bootstrapServers)`
+- With a database other than PostgreSQL, declare a
+  [LaneDataSourceFactory](../tzatziki-spring-jpa/README.md#running-the-scenarios-in-parallel-experimental)
+
+### HTTP mocks
+
+Start one server per lane, whatever the library, and declare the port that the application calls:
+
+```java
+public class Mocks {
+
+    private static final LaneLocal<WireMockServer> SERVERS = new LaneLocal<>(() -> {
+        WireMockServer server = new WireMockServer(LaneServers.listeningPort(4554));
+        server.start();
+        return server;
+    });
+
+    static {
+        // the application is still configured with http://localhost:4554
+        LaneServers.route(4554, () -> SERVERS.get().port());
+    }
+}
+```
+
+The calls to this port are sent to the server of the lane. `listeningPort` gives a free port to each of them, or this port when
+the scenarios run one by one. The supported clients are listed in the
+[limits](../tzatziki-spring/README.md#limits).
+
+## Without Spring
+
+With `tzatziki-lanes` only, the lane is bound to the thread of the scenario:
+
+- `Lane.current()` is its number, from 1, to choose a database, a port or a directory
+- `LaneLocal` holds a value per lane
+- `Lane.wrap(...)` carries the lane to another thread
+- a `LaneListener`, declared in `META-INF/services`, is called before the first hook of each scenario
