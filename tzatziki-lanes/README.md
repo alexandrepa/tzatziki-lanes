@@ -22,7 +22,7 @@ If you already use the steps of Tzatziki, you have nothing to add: `tzatziki-spr
 |---|---|
 | Java | 17 or later |
 | Spring Boot | 3.0 or later |
-| Cucumber | 7.14 or later |
+| Cucumber | 7.0 or later |
 | JUnit | 5.9 or later, or the one that your version of Cucumber needs: 5.13 for Cucumber 7.34, 6.1 for Cucumber 8 |
 | Byte Buddy | the one of your version of Spring Boot, as long as it supports your version of Java: the one of Spring Boot 3.0 stops at Java 20 |
 

@@ -13,13 +13,16 @@ import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
 import org.springframework.test.context.MergedContextConfiguration;
+import org.springframework.test.context.TestContextManager;
 import org.springframework.test.context.cache.DefaultCacheAwareContextLoaderDelegate;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
 import java.net.URLConnection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Makes the application aware of the {@link Lane}s when the scenarios are executed in parallel, does nothing otherwise.
@@ -27,9 +30,26 @@ import java.util.List;
 @Slf4j
 public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
 
+    private static final Set<Class<?>> BOOTSTRAPPED = new HashSet<>();
+
     @Override
     public ContextCustomizer createContextCustomizer(Class<?> testClass, List<ContextConfigurationAttributes> configAttributes) {
-        return concerns(testClass) ? new LaneContextCustomizer() : null;
+        if (!concerns(testClass)) {
+            return null;
+        }
+        bootstrapOnce(testClass);
+        return new LaneContextCustomizer();
+    }
+
+    /**
+     * Before Cucumber 7.14, the first scenarios of the lanes bootstrap the same test class at the same time. Spring Boot remembers
+     * the configuration that it finds, and fails if another thread has just remembered it: a first bootstrap, alone, avoids it.
+     */
+    private static synchronized void bootstrapOnce(Class<?> testClass) {
+        // added first, since the bootstrap comes back here
+        if (BOOTSTRAPPED.add(testClass)) {
+            new TestContextManager(testClass);
+        }
     }
 
     /**
