@@ -111,12 +111,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-quartz</artifactId>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.batch</groupId>
-            <artifactId>spring-batch-core</artifactId>
-            <scope>provided</scope>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.data</groupId>
@@ -188,6 +183,8 @@
                         <configuration>
                             <sources>
                                 <source>${project.basedir}/../skills/tzatziki-lanes/assets/rabbitmq</source>
+                                <source>${project.basedir}/../skills/tzatziki-lanes/assets/quartz</source>
+                                <source>${project.basedir}/../skills/tzatziki-lanes/assets/factories</source>
                             </sources>
                         </configuration>
                     </execution>
@@ -219,7 +216,7 @@
                             </includes>
                             <systemPropertyVariables>
                                 <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>
-                                <tzatziki.parallel.beans>visitor,visits,notebook,notebookClock,beanOfAnotherApplication</tzatziki.parallel.beans>
+                                <tzatziki.parallel.beans>visitor,visits,notebook,notebookClock,quartzScheduler,beanOfAnotherApplication</tzatziki.parallel.beans>
                                 <expectedServer>TomcatWebServer</expectedServer>
                                 <!-- the default of Spring 7.0.0 to 7.0.2 -->
                                 <spring.test.context.cache.pause>always</spring.test.context.cache.pause>
@@ -238,7 +235,7 @@
                             </includes>
                             <systemPropertyVariables>
                                 <tzatziki.parallel.lanes>4</tzatziki.parallel.lanes>
-                                <tzatziki.parallel.beans>visitor,visits,notebook,notebookClock</tzatziki.parallel.beans>
+                                <tzatziki.parallel.beans>visitor,visits,notebook,notebookClock,quartzScheduler</tzatziki.parallel.beans>
                                 <spring.main.web-application-type>reactive</spring.main.web-application-type>
                                 <expectedServer>NettyWebServer</expectedServer>
                             </systemPropertyVariables>

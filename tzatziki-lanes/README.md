@@ -75,6 +75,10 @@ The steps of Tzatziki do the following by themselves. With your own steps:
 The library only isolates what most Spring projects have. These adaptations are to be copied in the projects that need them:
 
 - [RabbitMQ](../skills/tzatziki-lanes/references/rabbitmq.md)
+- [Quartz](../skills/tzatziki-lanes/references/quartz.md)
+- [Spring Batch](../skills/tzatziki-lanes/references/spring-batch.md)
+- [the stateful beans that create a filter or a function when the application starts](../skills/tzatziki-lanes/references/factories.md),
+  such as the filter factories of Spring Cloud Gateway
 - [Liquibase 4, when it is called while the scenarios run](../skills/tzatziki-lanes/references/liquibase.md)
 - [the search indexes of MongoDB Atlas](../skills/tzatziki-lanes/references/mongodb-atlas-search.md)
 - [any other resource](../skills/tzatziki-lanes/references/other-resources.md)

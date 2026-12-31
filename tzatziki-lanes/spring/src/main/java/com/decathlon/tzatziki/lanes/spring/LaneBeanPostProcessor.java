@@ -40,8 +40,6 @@ public class LaneBeanPostProcessor implements BeanPostProcessor, BeanFactoryAwar
             executor.setTaskDecorator(carryingLane(executor, ThreadPoolTaskExecutor.class));
         } else if (bean instanceof SimpleAsyncTaskExecutor executor) {
             executor.setTaskDecorator(carryingLane(executor, SimpleAsyncTaskExecutor.class));
-        } else if (LaneBeans.QUARTZ) {
-            LaneQuartz.configure(bean);
         }
         return bean;
     }

@@ -1,3 +1,8 @@
 server:
   error:
     include-message: always
+spring:
+  quartz:
+    properties:
+      org.quartz.threadPool.class: lanes.quartz.LaneThreadPool
+      org.quartz.threadExecutor.class: lanes.quartz.LaneThreadExecutor

@@ -69,14 +69,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-quartz</artifactId>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.batch</groupId>
             <artifactId>spring-batch-core</artifactId>
-            <scope>provided</scope>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.data</groupId>
@@ -184,6 +179,7 @@
                         <configuration>
                             <sources>
                                 <source>${project.basedir}/../../skills/tzatziki-lanes/assets/atlas-search</source>
+                                <source>${project.basedir}/../../skills/tzatziki-lanes/assets/spring-batch</source>
                             </sources>
                         </configuration>
                     </execution>

@@ -78,9 +78,6 @@ public class LaneContextCustomizerFactory implements ContextCustomizerFactory {
             if (isPresent("org.mockito.Mockito", context)) {
                 LaneMocks.install(context);
             }
-            if (isPresent("org.springframework.batch.core.scope.context.StepSynchronizationManager", context)) {
-                LaneBatch.install();
-            }
             BeanDefinitionRegistry registry = (BeanDefinitionRegistry) context.getBeanFactory();
             registry.registerBeanDefinition("tzatzikiLaneBeanPostProcessor", new RootBeanDefinition(LaneBeanPostProcessor.class));
             registry.registerBeanDefinition("tzatzikiLaneBeans", new RootBeanDefinition(LaneBeans.class));

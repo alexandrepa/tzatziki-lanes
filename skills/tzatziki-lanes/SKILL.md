@@ -5,7 +5,7 @@ description: >
   application with Tzatziki lanes (tzatziki-lanes, tzatziki-lanes-spring). Use this skill when a user wants to speed up a
   Cucumber suite, run scenarios in parallel, set tzatziki.parallel.lanes, or fix scenarios that fail or become flaky once
   they run in parallel. It contains the list of adaptations to look for: SQL databases other than PostgreSQL, Liquibase,
-  Atlas Search, RabbitMQ, HTTP mocks, shared state, and how to isolate any other resource.
+  Atlas Search, RabbitMQ, Quartz, Spring Batch, HTTP mocks, shared state, and how to isolate any other resource.
 ---
 
 # Run the scenarios of a Cucumber project in parallel
@@ -61,7 +61,10 @@ and what you will do.
 | Spring Kafka | yes, a broker per lane | add `spring-kafka-test`, or give a broker per lane with `tzatziki.parallel.kafka.bootstrap-servers`; wrap the address given to a client created by hand in `LaneBrokers.of(...)`; go to the end of the topics before each scenario |
 | WireMock, MockServer, MockWebServer, or any mock server started by the tests | only the ones of `tzatziki-http` | [http-mocks.md](references/http-mocks.md) |
 | `@MockitoBean`, `@MockBean`, `@SpyBean` | yes | nothing |
-| Redis through Lettuce, Spring caches, Quartz, Spring Batch | yes | nothing; Redis needs a standalone server and has 16 databases by default, hence 15 lanes |
+| `spring-boot-starter-quartz`, `SchedulerFactoryBean` | no | [quartz.md](references/quartz.md) |
+| `spring-batch-core`, `@EnableBatchProcessing` | no | [spring-batch.md](references/spring-batch.md) |
+| a filter factory of Spring Cloud Gateway, or another stateful bean that creates a filter or a function at startup | no | [factories.md](references/factories.md) |
+| Redis through Lettuce, Spring caches | yes | nothing; Redis needs a standalone server and has 16 databases by default, hence 15 lanes |
 | static fields, singletons that hold the state of a scenario, `Clock` or fake adapters that can be changed | no | [shared-state.md](references/shared-state.md) |
 | `new Thread(`, `parallelStream()`, `PriorityBlockingQueue` | no | carry the lane with `Lane.wrap(...)`, or use `stream()` |
 | SQS, S3, Elasticsearch, JMS, files, fixed ports, anything else outside of the JVM | no | [other-resources.md](references/other-resources.md) |

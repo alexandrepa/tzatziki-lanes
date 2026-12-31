@@ -1,6 +1,5 @@
 package com.decathlon.tzatziki.lanes.spring;
 
-import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.AopInfrastructureBean;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.scope.ScopedProxyFactoryBean;
@@ -47,7 +46,6 @@ public class LaneProxyFactoryBean extends ScopedProxyFactoryBean implements Smar
             return;
         }
         super.setBeanFactory(beanFactory);
-        ((Advised) super.getObject()).addAdvice(new LaneBehaviours(this.beanFactory, targetBeanName));
     }
 
     @Override
@@ -60,7 +58,6 @@ public class LaneProxyFactoryBean extends ScopedProxyFactoryBean implements Smar
                 ProxyFactory factory = createProxyFactory(ClassUtils.getUserClass(type));
                 // prevents the auto proxying, as ScopedProxyFactoryBean does
                 factory.addInterface(AopInfrastructureBean.class);
-                factory.addAdvice(new LaneBehaviours(beanFactory, targetBeanName));
                 proxy = factory.getProxy(beanFactory.getBeanClassLoader());
             }
         }

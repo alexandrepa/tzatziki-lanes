@@ -264,7 +264,7 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
   `ReflectionTestUtils.setField(...)` or reading a public field.
 - Each instance keeps its state from one scenario to the next: reset it in a `@Before`, as you would in a serial execution.
 - What a bean creates once for all when the application starts, such as the `GatewayFilter` returned by a filter factory of Spring
-  Cloud Gateway, also uses the instance of the lane, as long as the method returns an interface with a single method to implement.
+  Cloud Gateway, keeps using the instance of the startup: [copy this adaptation](../skills/tzatziki-lanes/references/factories.md) in your project.
 - Don't list a bean with `@Scheduled` methods. The `destroyMethod` of the instances is not called.
 
 ### What each lane gets
@@ -273,8 +273,8 @@ tzatziki.parallel.beans=jobsManager,featuresConfiguration
 |---|---|
 | HTTP mocks | its own |
 | `@MockitoBean`, `@MockitoSpyBean` | its own stubs and invocations; the state of the object behind a spy is still shared |
-| Quartz | its own scheduler, for the ones created by a `SchedulerFactoryBean` |
-| Spring Batch | its own `@StepScope` and `@JobScope` beans; a reader or a writer that keeps a state without them has to be listed in `tzatziki.parallel.beans` |
+| Quartz | nothing: [copy this adaptation](../skills/tzatziki-lanes/references/quartz.md) in your project |
+| Spring Batch | nothing: tag these scenarios `@isolated`, or [copy this adaptation](../skills/tzatziki-lanes/references/spring-batch.md) in your project |
 | Redis | its own database, with a standalone server and Lettuce, even for the connection factories that are not beans; Redis has 16 by default, which allows 15 lanes |
 | RabbitMQ | nothing: tag these scenarios `@isolated`, or [copy this adaptation](../skills/tzatziki-lanes/references/rabbitmq.md) in your project |
 | PostgreSQL | [its own database](../tzatziki-spring-jpa/README.md#running-the-scenarios-in-parallel-experimental) |

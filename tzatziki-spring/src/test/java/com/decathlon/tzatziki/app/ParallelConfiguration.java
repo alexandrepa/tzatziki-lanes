@@ -2,6 +2,7 @@ package com.decathlon.tzatziki.app;
 
 import com.decathlon.tzatziki.steps.HttpSteps;
 import com.decathlon.tzatziki.utils.HttpUtils;
+import lanes.factories.LaneFactories;
 import lombok.RequiredArgsConstructor;
 import org.mockito.Mockito;
 import org.quartz.JobBuilder;
@@ -239,6 +240,11 @@ public class ParallelConfiguration {
     @Bean
     public NameReader nameReader(Visitor visitor) {
         return visitor.reader("name: ");
+    }
+
+    @Bean
+    public static LaneFactories nameReaders() {
+        return new LaneFactories(NameReader.class, "visitor");
     }
 
     public interface NameReader {
@@ -545,11 +551,6 @@ public class ParallelConfiguration {
 
         private Mono<String> remoteGreeting() {
             return webClient.get().uri(BACKEND).retrieve().bodyToMono(String.class);
-        }
-
-        @PutMapping("/parallel/quartz/start")
-        public void startQuartz() throws SchedulerException {
-            scheduler.start();
         }
 
         @PutMapping("/parallel/quartz/pause")

@@ -25,7 +25,7 @@ Adapts an existing Cucumber project, even without the steps of Tzatziki, so that
 
 Use this skill whenever you want to:
 - Speed up a Cucumber suite by running its scenarios in parallel on the same application
-- Know what a project shares between its scenarios, and isolate it: databases, RabbitMQ, Liquibase, Atlas Search, mocks, static fields…
+- Know what a project shares between its scenarios, and isolate it: databases, RabbitMQ, Quartz, Spring Batch, Liquibase, Atlas Search, mocks, static fields…
 - Fix the scenarios that fail or become flaky once they run in parallel
 
 Its `assets` are the templates to copy in the projects. The tests of `tzatziki-spring` and `tzatziki-lanes-spring` compile and run them,

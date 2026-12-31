@@ -27,6 +27,7 @@ About these beans:
   `AopTestUtils.getTargetObject(bean)`.
 - They keep their state from one scenario to the next: reset them in a `@Before`.
 - Don't list a bean with `@Scheduled` methods.
+- If the bean creates a filter or a function when the application starts, see also [factories.md](factories.md).
 - A name that doesn't exist is only logged as a warning: check the log of the startup.
 
 To find them, look at each `@Component`, `@Service`, `@Bean` and test double for fields that aren't final, or that are collections, maps or

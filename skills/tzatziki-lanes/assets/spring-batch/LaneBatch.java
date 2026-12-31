@@ -1,8 +1,6 @@
-package com.decathlon.tzatziki.lanes.spring;
+package lanes.batch;
 
 import com.decathlon.tzatziki.lanes.LaneLocal;
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import org.springframework.batch.core.scope.context.JobSynchronizationManager;
 import org.springframework.batch.core.scope.context.StepSynchronizationManager;
 import org.springframework.batch.core.scope.context.SynchronizationManagerSupport;
@@ -17,13 +15,16 @@ import java.util.function.Function;
 /**
  * Spring Batch holds the contexts of the running jobs and steps, and so their @StepScope and @JobScope beans, in static maps
  * whose keys are compared by id. Each lane has its own database, hence executions with the same ids as the other ones.
+ * To be installed before the first scenario.
  */
-@NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class LaneBatch {
+public final class LaneBatch {
 
     private static boolean installed = false;
 
-    static synchronized void install() {
+    private LaneBatch() {
+    }
+
+    public static synchronized void install() {
         if (installed) {
             return;
         }

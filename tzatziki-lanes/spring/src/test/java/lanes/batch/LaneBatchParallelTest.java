@@ -1,4 +1,4 @@
-package com.decathlon.tzatziki.lanes.spring;
+package lanes.batch;
 
 import com.decathlon.tzatziki.lanes.Lane;
 import org.junit.jupiter.api.Test;

@@ -244,10 +244,6 @@ Feature: scenarios mocking the same url at the same time
 
   Scenario Outline: the Quartz jobs are executed by the scheduler of the scenario (<name>)
     Given that calling "http://backend/greeting" will return "Hello <name>"
-    # the previous scenario of the lane might have paused it
-    When we put on "/parallel/quartz/start":
-      """
-      """
     Then within 5000ms calling "/parallel/periodically/quartz" returns "Hello <name>"
     # which has no effect on the scheduler of the others
     When we put on "/parallel/quartz/pause":
