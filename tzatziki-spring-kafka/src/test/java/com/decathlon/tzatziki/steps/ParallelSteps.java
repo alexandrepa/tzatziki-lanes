@@ -8,14 +8,12 @@ import io.cucumber.java.AfterAll;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
-import io.cucumber.java.en.When;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.MessageListenerContainer;
 
-import java.time.Duration;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -77,18 +75,6 @@ public class ParallelSteps {
         assertThat(LaneBrokers.of(broker)).isEqualTo(broker);
     }
 
-    @When("the {word} listener is {word}")
-    public void the_listener_is(String id, String action) {
-        MessageListenerContainer listener = listeners.getListenerContainer(id);
-        switch (action) {
-            case "started" -> listener.start();
-            case "stopped" -> listener.stop();
-            case "paused" -> listener.pause();
-            case "resumed" -> listener.resume();
-            default -> throw new IllegalArgumentException(action);
-        }
-    }
-
     @Then("^the (\\S+) listener is running: (true|false), paused: (true|false)$")
     public void the_state_of_the_listener_is(String id, boolean running, boolean paused) {
         MessageListenerContainer listener = listeners.getListenerContainer(id);
@@ -97,11 +83,5 @@ public class ParallelSteps {
         if (paused) {
             await().until(listener::isContainerPaused);
         }
-    }
-
-    @Then("the application stays at {int} message(s) received on the {word} topic")
-    public void the_application_stays_at(int count, String topic) {
-        await().until(() -> countService.messageCountsPerTopic().getOrDefault(topic, 0) == count);
-        await().during(Duration.ofMillis(700)).until(() -> countService.messageCountsPerTopic().getOrDefault(topic, 0) == count);
     }
 }

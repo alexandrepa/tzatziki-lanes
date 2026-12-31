@@ -31,6 +31,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import static com.decathlon.tzatziki.utils.Asserts.awaitUntilAsserted;
@@ -167,7 +168,7 @@ public class KafkaSteps {
                             .partitionResult(topicPartition)
                             .get();
                     return;
-                } catch (java.util.concurrent.ExecutionException e) {
+                } catch (ExecutionException e) {
                     Throwable cause = e.getCause();
                     if ((cause instanceof UnknownMemberIdException || cause instanceof GroupIdNotFoundException) && attempt < maxRetries) {
                         log.debug("{} on attempt {}, retrying...", cause.getClass().getSimpleName(), attempt);
@@ -183,7 +184,7 @@ public class KafkaSteps {
     private static Collection<MemberDescription> membersOf(String groupId, Admin admin) throws Exception {
         try {
             return admin.describeConsumerGroups(List.of(groupId)).describedGroups().get(groupId).get().members();
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             if (e.getCause() instanceof GroupIdNotFoundException) {
                 // the group hasn't consumed anything yet, it will be created with the offset
                 return List.of();

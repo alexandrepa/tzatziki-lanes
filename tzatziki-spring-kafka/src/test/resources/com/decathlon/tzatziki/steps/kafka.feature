@@ -839,7 +839,6 @@ Feature: to interact with a spring boot service having a connection to a kafka q
       """
     Then we have received 1 message on the topic users
 
-
   Scenario Outline: a listener that is restarted doesn't read again the messages it has already consumed (<name>)
     Given the on-demand listener is started
     When this json message is published on the on-demand topic:
