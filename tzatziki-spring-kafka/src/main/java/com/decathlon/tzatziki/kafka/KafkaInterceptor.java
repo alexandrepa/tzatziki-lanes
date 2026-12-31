@@ -9,21 +9,25 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.Semaphore;
-
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.function.ToLongFunction;
 
 import static com.decathlon.tzatziki.utils.Asserts.awaitUntil;
 import static java.util.Collections.synchronizedMap;
@@ -83,17 +87,21 @@ public class KafkaInterceptor {
         return PAST_OFFSETS;
     }
 
-    private ConsumerFactory<?, ?> proxyOfConsumerFactory(DefaultKafkaConsumerFactory<?, ?> consumerFactory) {
-        return (ConsumerFactory<?, ?>) Proxy.newProxyInstance(ConsumerFactory.class.getClassLoader(), new Class[]{ConsumerFactory.class}, (proxy, method, args) -> {
-            Object result = method.invoke(consumerFactory, args);
-            if ("createConsumer".equals(method.getName())) {
-                return createConsumerProxy((Consumer<?, ?>) result);
-            }
-            return result;
-        });
+    /**
+     * The proxy extends the class of the factory, since the application may ask for a {@link DefaultKafkaConsumerFactory}.
+     */
+    private static ConsumerFactory<?, ?> proxyOfConsumerFactory(DefaultKafkaConsumerFactory<?, ?> consumerFactory) {
+        ProxyFactory proxyFactory = new ProxyFactory(consumerFactory);
+        proxyFactory.setProxyTargetClass(!Modifier.isFinal(consumerFactory.getClass().getModifiers()));
+        proxyFactory.addAdvice((MethodInterceptor) invocation -> "createConsumer".equals(invocation.getMethod().getName())
+                ? createConsumerProxy((Consumer<?, ?>) invocation.proceed())
+                : invocation.proceed());
+        return (ConsumerFactory<?, ?>) proxyFactory.getProxy(consumerFactory.getClass().getClassLoader());
     }
 
-    private Object createConsumerProxy(Consumer<?, ?> consumer) {
+    private static Object createConsumerProxy(Consumer<?, ?> consumer) {
+        // another scenario may have started by the time the records are committed
+        Map<TopicPartition, Long> pastOffsetsWhenPolled = new ConcurrentHashMap<>();
         return Proxy.newProxyInstance(Consumer.class.getClassLoader(), new Class[]{Consumer.class}, (proxy, method, args) -> {
             try {
                 return switch (method.getName()) {
@@ -115,7 +123,7 @@ public class KafkaInterceptor {
                             PROCESSING.add("%s-%s@%s".formatted(record.topic(), record.partition(), record.offset()));
                             CURRENT_OFFSETS.compute(topicPartitionOf(record),
                                     (t, current) -> Math.max(ofNullable(current).orElse(0L), record.offset() + 1));
-                            adjustedOffsetFor(topicPartitionOf(record));
+                            pastOffsetsWhenPolled.put(topicPartitionOf(record), PAST_OFFSETS.getOrDefault(topicPartitionOf(record), 0L));
                         }
 
                         yield new ConsumerRecords<>(rewriteOffsets(Fields.getValue(consumerRecords, "records")));
@@ -134,6 +142,16 @@ public class KafkaInterceptor {
                         }
                         yield null;
                     }
+                    case "commitSync", "commitAsync" -> {
+                        if (args != null && args[0] instanceof Map<?, ?> offsets) {
+                            // the broker expects the real offsets, not the rewritten ones
+                            args[0] = shift((Map<TopicPartition, OffsetAndMetadata>) offsets,
+                                    topicPartition -> ofNullable(pastOffsetsWhenPolled.get(topicPartition)).orElseGet(() -> adjustedOffsetFor(topicPartition)));
+                        }
+                        yield method.invoke(consumer, args);
+                    }
+                    case "committed" -> shift((Map<TopicPartition, OffsetAndMetadata>) method.invoke(consumer, args),
+                            topicPartition -> -adjustedOffsetFor(topicPartition));
                     case "position" -> {
                         TopicPartition topicPartition = (TopicPartition) args[0];
                         long offset = adjustedOffsetFor(topicPartition);
@@ -159,7 +177,15 @@ public class KafkaInterceptor {
         });
     }
 
-    private <E> Map<TopicPartition, List<ConsumerRecord<E, E>>> rewriteOffsets(Map<TopicPartition, List<ConsumerRecord<E, E>>> records) {
+    private static Map<TopicPartition, OffsetAndMetadata> shift(Map<TopicPartition, OffsetAndMetadata> offsets, ToLongFunction<TopicPartition> shift) {
+        Map<TopicPartition, OffsetAndMetadata> shifted = new HashMap<>();
+        // there is no value for a partition that has never been committed
+        offsets.forEach((topicPartition, offset) -> shifted.put(topicPartition, offset == null ? null : new OffsetAndMetadata(
+                Math.max(0, offset.offset() + shift.applyAsLong(topicPartition)), offset.leaderEpoch(), offset.metadata())));
+        return shifted;
+    }
+
+    private static <E> Map<TopicPartition, List<ConsumerRecord<E, E>>> rewriteOffsets(Map<TopicPartition, List<ConsumerRecord<E, E>>> records) {
         // rewriting the offsets in the messages
         records = records.entrySet().stream()
                 .collect(toMap(Map.Entry::getKey, e -> e.getValue().stream()
@@ -181,7 +207,7 @@ public class KafkaInterceptor {
     }
 
     @NotNull
-    private TopicPartition topicPartitionOf(ConsumerRecord<?, ?> record) {
+    private static TopicPartition topicPartitionOf(ConsumerRecord<?, ?> record) {
         return new TopicPartition(record.topic(), record.partition());
     }
 

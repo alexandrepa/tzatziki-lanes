@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.avro.Schema;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.MemberDescription;
+import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.admin.RemoveMembersFromConsumerGroupOptions;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
@@ -28,6 +29,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import static com.decathlon.tzatziki.utils.Asserts.awaitUntilAsserted;
@@ -47,6 +49,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class KafkaSteps {
 
     public static final String RECORD = "(json messages?|" + VARIABLE_PATTERN + ")";
+
+    private static final Duration POLL_TIMEOUT = Duration.ofSeconds(1);
+    private static final Duration NEXT_POLL_TIMEOUT = Duration.ofMillis(200);
+    private static final Duration NO_MESSAGE_POLL_TIMEOUT = Duration.ofMillis(100);
 
     private static final Set<String> topicsToAutoSeek = new LinkedHashSet<>();
 
@@ -134,9 +140,7 @@ public class KafkaSteps {
             int maxRetries = 5;
             for (int attempt = 1; attempt <= maxRetries; attempt++) {
                 try {
-                    Collection<MemberDescription> members = admin.describeConsumerGroups(List.of(groupId))
-                            .describedGroups().get(groupId).get().members();
-                    if (!members.isEmpty()) {
+                    if (!membersOf(groupId, admin).isEmpty()) {
                         removeMembersFromConsumerGroup(groupId, admin);
                     }
                     admin.alterConsumerGroupOffsets(groupId,
@@ -144,7 +148,7 @@ public class KafkaSteps {
                             .partitionResult(topicPartition)
                             .get();
                     return;
-                } catch (java.util.concurrent.ExecutionException e) {
+                } catch (ExecutionException e) {
                     Throwable cause = e.getCause();
                     if ((cause instanceof UnknownMemberIdException || cause instanceof GroupIdNotFoundException) && attempt < maxRetries) {
                         log.debug("{} on attempt {}, retrying...", cause.getClass().getSimpleName(), attempt);
@@ -154,6 +158,18 @@ public class KafkaSteps {
                     }
                 }
             }
+        }
+    }
+
+    private static Collection<MemberDescription> membersOf(String groupId, Admin admin) throws Exception {
+        try {
+            return admin.describeConsumerGroups(List.of(groupId)).describedGroups().get(groupId).get().members();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof GroupIdNotFoundException) {
+                // the group hasn't consumed anything yet, it will be created with the offset
+                return List.of();
+            }
+            throw e;
         }
     }
 
@@ -185,7 +201,7 @@ public class KafkaSteps {
     public void topic_has_been_consumed_on_every_partition(Guard guard, String groupId, String topicValue) {
         guard.in(objects, () -> {
             String topic = objects.resolve(topicValue);
-            awaitUntilAsserted(() -> getBackend().getAllConsumers(topic).forEach(consumer -> unchecked(() -> {
+            awaitUntilAsserted(() -> unchecked(() -> {
                 try (Admin admin = Admin.create(getBackend().adminProperties())) {
                     Map<TopicPartition, OffsetAndMetadata> topicPartitionOffsetAndMetadataMap = admin
                             .listConsumerGroupOffsets(groupId)
@@ -193,14 +209,13 @@ public class KafkaSteps {
                     TopicPartition tp = new TopicPartition(topic, 0);
                     if (topicPartitionOffsetAndMetadataMap.containsKey(tp)) {
                         long currentOffset = topicPartitionOffsetAndMetadataMap.get(tp).offset();
-                        consumer.endOffsets(List.of(tp))
-                                .forEach((topicPartition, endOffset) ->
-                                        org.junit.jupiter.api.Assertions.assertEquals((long) endOffset, currentOffset));
+                        long endOffset = admin.listOffsets(Map.of(tp, OffsetSpec.latest())).partitionResult(tp).get().offset();
+                        org.junit.jupiter.api.Assertions.assertEquals(endOffset, currentOffset);
                     } else {
                         throw new AssertionError("let's wait a bit more");
                     }
                 }
-            })));
+            }));
         });
     }
 
@@ -223,9 +238,10 @@ public class KafkaSteps {
                 }
                 consumer.commitSync();
             }
-            ConsumerRecords<?, ?> records = consumer.poll(Duration.ofSeconds(1));
-            List<Map<String, Object>> consumerRecords = KafkaRecordReader.consumerRecordsToMaps(records);
             List<Map<?, Object>> expectedRecords = KafkaRecordReader.asListOfRecordsWithHeaders(Mapper.read(objects.resolve(content)));
+            Map<TopicPartition, Long> positions = new HashMap<>();
+            topicPartitions.forEach(tp -> positions.put(tp, consumer.position(tp)));
+            List<Map<String, Object>> consumerRecords = toMaps(pollAtLeast(expectedRecords.size(), consumer));
             try {
                 comparison.compare(consumerRecords, expectedRecords);
             } catch (AssertionError e) {
@@ -233,6 +249,8 @@ public class KafkaSteps {
                         topic,
                         Mapper.toYaml(expectedRecords),
                         Mapper.toYaml(consumerRecords));
+                // the next attempt has to see these messages again, with the ones that were missing
+                positions.forEach(consumer::seek);
                 throw e;
             }
         });
@@ -252,17 +270,50 @@ public class KafkaSteps {
                 for (TopicPartition tp : topicPartitions) {
                     consumer.seek(tp, getBackend().consumerSeekOffset(tp));
                 }
-                ConsumerRecords<?, ?> records = consumer.poll(Duration.ofSeconds(1));
+                List<ConsumerRecords<?, ?>> records = amount == 0
+                        ? List.of(pollExpectingNothing(consumer, topicPartitions))
+                        : pollAtLeast(amount, consumer);
+                int count = records.stream().mapToInt(ConsumerRecords::count).sum();
                 try {
-                    assertThat(records.count()).isEqualTo(amount);
+                    assertThat(count).isEqualTo(amount);
                 } catch (AssertionError e) {
-                    List<Map<String, Object>> consumerRecords = KafkaRecordReader.consumerRecordsToMaps(records);
+                    List<Map<String, Object>> consumerRecords = toMaps(records);
                     log.error("Kafka assertion failed for topic '{}'. Expected {} messages but found {}. Actual messages:\n{}",
-                            topic, amount, records.count(), Mapper.toYaml(consumerRecords));
+                            topic, amount, count, Mapper.toYaml(consumerRecords));
                     throw e;
                 }
             }
         });
+    }
+
+    /**
+     * A poll returns as soon as there is something to read, which might only be a part of the expected messages.
+     */
+    private static List<ConsumerRecords<?, ?>> pollAtLeast(int amount, Consumer<?, ?> consumer) {
+        List<ConsumerRecords<?, ?>> polled = new ArrayList<>();
+        ConsumerRecords<?, ?> records = consumer.poll(POLL_TIMEOUT);
+        polled.add(records);
+        int count = records.count();
+        while (!records.isEmpty() && count < amount) {
+            records = consumer.poll(NEXT_POLL_TIMEOUT);
+            polled.add(records);
+            count += records.count();
+        }
+        return polled;
+    }
+
+    private static ConsumerRecords<?, ?> pollExpectingNothing(Consumer<?, ?> consumer, List<TopicPartition> topicPartitions) {
+        ConsumerRecords<?, ?> records = consumer.poll(NO_MESSAGE_POLL_TIMEOUT);
+        if (records.isEmpty() && consumer.endOffsets(topicPartitions).entrySet().stream()
+                .anyMatch(endOffset -> consumer.position(endOffset.getKey()) < endOffset.getValue())) {
+            // there are messages, the broker was just too slow to return them
+            return consumer.poll(POLL_TIMEOUT);
+        }
+        return records;
+    }
+
+    private static List<Map<String, Object>> toMaps(List<ConsumerRecords<?, ?>> polled) {
+        return polled.stream().flatMap(records -> KafkaRecordReader.consumerRecordsToMaps(records).stream()).toList();
     }
 
     // ========== Publishing ==========

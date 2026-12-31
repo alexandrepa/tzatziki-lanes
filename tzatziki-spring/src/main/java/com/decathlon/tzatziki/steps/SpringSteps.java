@@ -10,6 +10,7 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
@@ -18,6 +19,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 
 import static com.decathlon.tzatziki.utils.Comparison.COMPARING_WITH;
@@ -29,18 +33,24 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @SuppressWarnings("java:S100") // Allow method names with underscores for BDD steps
 public class SpringSteps {
 
+    private static final Executor CACHE_CLEARING = Executors.newCachedThreadPool(runnable -> {
+        Thread thread = new Thread(runnable, "tzatziki-cache-clearing");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private final ObjectSteps objects;
     private final HttpSteps http;
     @Autowired
     private ApplicationContext applicationContext;
     @Autowired(required = false)
     private List<CacheManager> cacheManagers;
-    @Autowired(required = false)
-    private ObjectMapper objectMapper;
+    // the application might have several of them, none being the default one
+    @Autowired
+    private ObjectProvider<ObjectMapper> objectMapper;
+    @Autowired
+    private ObjectProvider<ThreadPoolTaskExecutor> taskExecutor;
 
-    @Autowired(required = false)
-    private ThreadPoolTaskExecutor taskExecutor;
-    
     @Value("${local.server.port:#{null}}")
     private Integer localServerPort;
 
@@ -70,18 +80,20 @@ public class SpringSteps {
                         // not thread-safe but it's a test setup static configuration:
                         copyNamingStrategyFromSpringMapper = false; // NOSONAR
                     }
-                } else if (Objects.nonNull(objectMapper)) {
-                    JacksonMapper.with(mapper -> mapper.setPropertyNamingStrategy(objectMapper.getPropertyNamingStrategy()));
-                    // not thread-safe but it's a test setup static configuration:
-                    copyNamingStrategyFromSpringMapper = false; // NOSONAR
+                } else {
+                    objectMapper.ifUnique(springMapper -> {
+                        JacksonMapper.with(mapper -> mapper.setPropertyNamingStrategy(springMapper.getPropertyNamingStrategy()));
+                        // not thread-safe but it's a test setup static configuration:
+                        copyNamingStrategyFromSpringMapper = false; // NOSONAR
+                    });
                 }
             }
 
             objects.add("_application", applicationContext);
         }
 
-        if(clearThreadPoolExecutor && taskExecutor != null) {
-            taskExecutor.initialize();
+        if(clearThreadPoolExecutor) {
+            taskExecutor.ifUnique(ThreadPoolTaskExecutor::initialize);
         }
 
     }
@@ -99,9 +111,13 @@ public class SpringSteps {
     private void clear_caches(Guard guard, Predicate<String> cachePredicate) {
         guard.in(objects, () -> {
             if (cacheManagers != null) {
-                cacheManagers.forEach(cacheManager -> cacheManager.getCacheNames().stream()
-                        .filter(cachePredicate)
-                        .map(cacheManager::getCache).filter(Objects::nonNull).forEach(Cache::invalidate));
+                // clearing a remote cache is mostly waiting for its answer
+                CompletableFuture.allOf(cacheManagers.stream()
+                        .flatMap(cacheManager -> cacheManager.getCacheNames().stream()
+                                .filter(cachePredicate)
+                                .map(cacheManager::getCache).filter(Objects::nonNull))
+                        .map(cache -> CompletableFuture.runAsync(cache::invalidate, CACHE_CLEARING))
+                        .toArray(CompletableFuture[]::new)).join();
             }
         });
     }
@@ -125,8 +141,8 @@ public class SpringSteps {
 
     @After(order = 10001)
     public void after() {
-        if(clearThreadPoolExecutor && taskExecutor != null) {
-            taskExecutor.shutdown();
+        if(clearThreadPoolExecutor) {
+            taskExecutor.ifUnique(ThreadPoolTaskExecutor::shutdown);
         }
     }
 
